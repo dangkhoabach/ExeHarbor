@@ -74,7 +74,10 @@ public enum EngineInstaller {
         try fm.createDirectory(at: enginesFolder, withIntermediateDirectories: true)
         try checkSpace(for: descriptor, at: enginesFolder)
         step(.downloading(0))
-        let archive = try await Downloader.fetch(descriptor.url, sha256: nil) { step(.downloading($0)) }
+        // The partial download is kept next to the engines, so a second try continues it.
+        let archive = try await Downloader.fetch(descriptor.url, sha256: nil, resumeFolder: enginesFolder.appendingPathComponent(".partial")) {
+            step(.downloading($0))
+        }
         defer { try? fm.removeItem(at: archive) }
         step(.verifying)
         let actual = try Downloader.sha256Hex(of: archive)

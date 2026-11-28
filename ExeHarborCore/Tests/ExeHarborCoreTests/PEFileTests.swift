@@ -142,6 +142,19 @@ struct ProgramInspectorTests {
         #expect(facts.risks.contains(.missingDLLs(["winscard.dll"])))
     }
 
+    @Test func graphicsFromTheDLLsNextToTheProgram() throws {
+        let folder = temp()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try PEBuilder(imports: ["kernel32.dll", "d3d11.dll"]).build().write(to: folder.appendingPathComponent("Render.dll"))
+        var named = PEBuilder(imports: ["kernel32.dll"]).build()
+        named.append(Data("D3D12.DLL".utf8.flatMap { [$0, 0] }))
+        try named.write(to: folder.appendingPathComponent("Loader.dll"))
+        try PEBuilder(imports: ["opengl32.dll"]).build().write(to: folder.appendingPathComponent("QtGui.dll"))
+        let siblings = ProgramInspector.listing(of: folder, depth: 1)
+        #expect(ProgramInspector.neighbourGraphics(in: folder, siblings: siblings) == [.direct3D11, .direct3D12])
+    }
+
     @Test func readableNamesFromFileNames() {
         #expect(ProgramInspector.readableName(fromFileName: "vlc-3.0.24-win64") == "vlc")
         #expect(ProgramInspector.readableName(fromFileName: "Yaak_2026.9.1_x64-setup") == "Yaak")
@@ -207,6 +220,13 @@ struct LabFileTests {
         try #require(FileManager.default.fileExists(atPath: file.path))
         #expect(try PEFile(url: file).versionStrings["CompanyName"] == "Microsoft Corporation")
         try ComponentInstaller.checkMicrosoftFile(file, requested: URL(string: "https://aka.ms/x")!)
+    }
+
+    @Test func heavenDrawsThroughItsEngineDLL() {
+        let exe = Lab.file("prefixes/app-heaven/drive_c/Heaven/bin/Heaven.exe")
+        let folder = exe.deletingLastPathComponent()
+        let apis = ProgramInspector.neighbourGraphics(in: folder, siblings: ProgramInspector.listing(of: folder, depth: 1))
+        #expect(apis.isSuperset(of: [.direct3D9, .direct3D11]))
     }
 
     @Test func graphicsAPIsOfTheBenchmarks() throws {

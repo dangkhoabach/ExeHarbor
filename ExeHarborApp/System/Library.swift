@@ -99,7 +99,7 @@ final class Library {
                 }
                 useEngine(layout)
             } catch {
-                engineState = .failed(error.localizedDescription)
+                engineState = .failed(ErrorText.describe(error))
             }
         }
     }
@@ -119,7 +119,7 @@ final class Library {
                 engineState = .ready
                 runQueuedFiles()
             } catch {
-                engineState = .failed(error.localizedDescription)
+                engineState = .failed(ErrorText.describe(error))
             }
         }
     }
@@ -198,7 +198,7 @@ final class Library {
             reload()
             return record
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorText.describe(error)
             return nil
         }
     }
@@ -223,7 +223,7 @@ final class Library {
             let folder = prefix(of: environmentID)
             await ServerKeeper(layout: store.engine).stop(prefix: folder)
             running.removeAll { $0.environmentID == environmentID }
-            do { try await store.apply(options, to: folder) } catch { errorMessage = error.localizedDescription }
+            do { try await store.apply(options, to: folder) } catch { errorMessage = ErrorText.describe(error) }
         }
     }
 
@@ -279,8 +279,8 @@ final class Library {
             }
             reload()
         } catch {
-            logger.error("install failed: \(error.localizedDescription, privacy: .public)")
-            errorMessage = error.localizedDescription
+            logger.error("install failed: \(String(describing: error), privacy: .public)")
+            errorMessage = ErrorText.describe(error)
         }
     }
 
@@ -314,7 +314,7 @@ final class Library {
             reload()
             return programs.first { $0.id == program.id } ?? program
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorText.describe(error)
             return nil
         }
     }
@@ -383,7 +383,10 @@ final class Library {
     /// Through the program's own shortcut app, so the Dock and ⌘Tab show its
     /// name and icon; the environment's wineserver is started first and kept
     /// for a while after, which makes the next start faster.
-    func launch(_ program: ProgramRecord, diagnostic: Bool = false) {
+    /// - Parameter requirementsTried: set on the second call, after the missing
+    ///   components were installed (or failed to), so a failed install runs the
+    ///   program once anyway instead of trying again forever.
+    func launch(_ program: ProgramRecord, diagnostic: Bool = false, requirementsTried: Bool = false) {
         guard let engine else {
             errorMessage = String(localized: "The engine is not ready yet.", bundle: AppLocale.bundle)
             return
@@ -392,13 +395,15 @@ final class Library {
             errorMessage = String(localized: "\(program.name) is no longer at \(program.executablePath).", bundle: AppLocale.bundle)
             return
         }
-        let facts = ProgramInspector.inspect(program.executable)
+        // With the engine's modules, so a DLL only a component brings (MFC) is seen.
+        let facts = ProgramInspector.inspect(program.executable, engineModules: engineModules)
         let missing = Component.required(by: facts, executable: program.executable)
             .filter { !$0.isInstalled(in: prefix(of: program.environmentID)) }
-        if !missing.isEmpty {
+        logger.info("launch \(program.name, privacy: .public): \(facts.risks.count) risks, missing \(missing.map(\.rawValue), privacy: .public)")
+        if !missing.isEmpty, !requirementsTried {
             Task {
                 await installRequirements(of: program, facts: facts)
-                launch(program, diagnostic: diagnostic)
+                launch(program, diagnostic: diagnostic, requirementsTried: true)
             }
             return
         }
@@ -417,13 +422,13 @@ final class Library {
             configuration.activates = true
             NSWorkspace.shared.openApplication(at: shortcut, configuration: configuration) { app, error in
                 Task { @MainActor in
-                    if let error { Library.shared.errorMessage = error.localizedDescription; return }
+                    if let error { Library.shared.errorMessage = ErrorText.describe(error); return }
                     guard let app else { return }
                     Library.shared.started(app.processIdentifier, program: program, at: started, log: log)
                 }
             }
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorText.describe(error)
         }
     }
 
@@ -495,7 +500,7 @@ final class Library {
                     }
                 }
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = ErrorText.describe(error)
             }
             activity = nil
         }
@@ -522,7 +527,7 @@ final class Library {
                 try await ComponentInstaller.install(component, into: folder, engine: engine,
                                                      log: storage.logs.appendingPathComponent("component-\(component.rawValue).log")) { _ in }
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = ErrorText.describe(error)
             }
         }
     }

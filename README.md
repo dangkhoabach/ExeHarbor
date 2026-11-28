@@ -19,15 +19,17 @@ Rosetta.
   environment and what it puts in the Start menu becomes your programs. The Windows desktop stays
   inside the environment, so installers never drop shortcuts on your Mac's Desktop. A new
   environment takes under a second and almost no disk: it is a copy-on-write clone of a template.
-- **What a program needs, before it fails.** A .NET Framework program gets Wine Mono, and a .NET
-  program the .NET Desktop Runtime, installed into its environment before its first run.
+- **What a program needs, before it fails.** A .NET Framework program gets Wine Mono, a .NET
+  program the .NET Desktop Runtime, and a program built on MFC the Visual C++ Redistributable,
+  installed into its environment before its first run.
 - **Settings that come from measurements.** ⌘ works as Ctrl, the hardware x86 memory ordering of
   Apple silicon, msync, an environment kept up for a minute after its last program so the next
   start is about twice as fast. Each program can override the Direct3D implementation, msync, the
   cores it sees and the Metal HUD; each environment can draw at Retina resolution for programs
   that handle high DPI (off by default: programs that don't would come out at half size). A
   program's compiled shaders are kept for faster first frames, and its page shows their size
-  and clears them.
+  and clears them. A program that draws with Direct3D or Vulkan, also through a DLL next to it as
+  game engines do, is marked as a game, so macOS turns on Game Mode when it runs full screen.
 - **Says why something fails.** A run with diagnostics explains the log in plain words (a missing
   DLL, .NET Framework needed, a crash) and installs the fix when there is one: Wine Mono, Wine
   Gecko, the Visual C++ Redistributable or the .NET Desktop Runtime, from their publishers.
@@ -47,8 +49,8 @@ ARM64EC: Wine and the graphics stack run natively and only the program's own cod
 
 Wine on arm64 needs Apple's cross-architecture entitlement, which only a signed, provisioned app
 bundle can carry. The engine ships that bundle signed and notarized; ExeHarbor downloads it on
-first launch (about 130 MB), checks its SHA-256 and that it is signed by the engine's
-Developer ID team, and never modifies it. A program shortcut runs the engine's loader through a
+first launch (about 130 MB; an interrupted download continues where it stopped), checks its
+SHA-256 and that it is signed by the engine's Developer ID team, and never modifies it. A program shortcut runs the engine's loader through a
 link inside the shortcut, which is how the Dock shows the program's own name and icon.
 
 ## How fast
@@ -76,6 +78,10 @@ Graphics, 1920×1080 in a window, built-in display:
 | GravityMark 1.89, Direct3D 11 | 60.7 fps | stops while loading | 76.6 fps (Metal) |
 | GravityMark 1.89, Direct3D 12 | does not start | 75.1 fps | 76.6 fps (Metal) |
 
+GravityMark at 1600×900 in a window, against the Mac build on Metal (82.6 fps): Direct3D 11
+66.6 fps (81%), Vulkan 6.0 fps (7%), OpenGL does not start. msync made no difference in Heaven
+(67.5 fps on, 67.4 off, two runs each); Retina mode cost 3% at the same window size.
+
 ## What does not work
 
 - **Kernel-level anti-cheat** (Easy Anti-Cheat, BattlEye, Vanguard and the like) and anything
@@ -83,6 +89,9 @@ Graphics, 1920×1080 in a window, built-in display:
 - **Many Electron and WebView2 apps** open an empty window.
 - **Programs that need a DLL the engine lacks,** for example `WinSCard.dll` (smart cards).
 - **Some Direct3D 12 programs** do not start: Direct3D 12 is the weakest part of the engine today.
+- **Vulkan is slow and OpenGL may not start.** Vulkan runs on the Mac's GPU through the engine's
+  KosmicKrisp driver, at a fraction of the speed of Direct3D 11; pick a program's Direct3D renderer
+  when it offers one.
 - The windows are Windows windows: their buttons, menus and dialogs look like Windows.
 - A program runs with your user's rights. Wine is not a sandbox: run only what you trust.
 - When a program opens your Documents or Downloads, macOS asks for permission in that program's

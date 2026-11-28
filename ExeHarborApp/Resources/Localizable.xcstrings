@@ -11,6 +11,16 @@
         }
       }
     },
+    "%@ did not install (status %@)." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ không cài được (mã %2$@)."
+          }
+        }
+      }
+    },
     "%@ is missing." : {
       "localizations" : {
         "vi" : {
@@ -687,6 +697,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đây là app Electron. Một số app loại này chỉ hiện cửa sổ trống ở đây."
+          }
+        }
+      }
+    },
+    "It needs %@ from the Visual C++ Redistributable: ExeHarbor installs it from Microsoft into its environment before it first runs." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nó cần %@ của Visual C++ Redistributable: ExeHarbor sẽ tải từ Microsoft và cài vào môi trường của nó trước lần chạy đầu."
           }
         }
       }
@@ -1431,6 +1451,56 @@
         }
       }
     },
+    "The %@ run gave no result." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lượt chạy %@ không cho kết quả."
+          }
+        }
+      }
+    },
+    "The download came from an unexpected server (%@)." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp được tải từ một máy chủ không mong đợi (%@)."
+          }
+        }
+      }
+    },
+    "The download did not come from the expected publisher: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp tải về không đến từ nhà phát hành mong đợi: %@"
+          }
+        }
+      }
+    },
+    "The engine and the first Windows environment need %@ free on this disk; %@ is free." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engine và môi trường Windows đầu tiên cần %1$@ trống trên ổ đĩa này; hiện còn %2$@."
+          }
+        }
+      }
+    },
+    "The engine could not be unpacked: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không giải nén được engine: %@"
+          }
+        }
+      }
+    },
     "The engine is free software from its own project. Wine and parts of the graphics stack are under the GNU LGPL; their sources are listed by the engine project." : {
       "localizations" : {
         "vi" : {
@@ -1451,6 +1521,46 @@
         }
       }
     },
+    "The engine needs macOS %@ or later." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engine cần macOS %@ trở lên."
+          }
+        }
+      }
+    },
+    "The engine runs only on a Mac with Apple silicon." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engine chỉ chạy trên máy Mac dùng Apple silicon."
+          }
+        }
+      }
+    },
+    "The engine's signature is not the expected one: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chữ ký của engine không đúng như mong đợi: %@"
+          }
+        }
+      }
+    },
+    "The file is not the expected one (SHA-256 %@, expected %@)." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp tải về không đúng (SHA-256 %1$@, cần %2$@)."
+          }
+        }
+      }
+    },
     "The installer finished but added no program to the Start menu. Open its folder in Environments to pick the program." : {
       "localizations" : {
         "vi" : {
@@ -1467,6 +1577,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trình cài đặt dừng với mã %d. Log của nó nằm trong Môi trường."
+          }
+        }
+      }
+    },
+    "The Mac is not connected to the internet, or the server cannot be reached. Try again once it is; a download continues where it stopped." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy Mac chưa kết nối internet, hoặc không tới được máy chủ. Hãy thử lại khi có mạng; phần đã tải sẽ được tải tiếp từ chỗ dừng."
+          }
+        }
+      }
+    },
+    "The server answered %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy chủ trả về mã %@."
           }
         }
       }

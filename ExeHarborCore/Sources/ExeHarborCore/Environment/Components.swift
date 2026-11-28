@@ -86,11 +86,11 @@ public enum Component: String, Sendable, CaseIterable, Codable, Identifiable {
         switch self {
         case .wineMono: return fm.fileExists(atPath: driveC.appendingPathComponent("windows/mono").path)
         case .wineGecko: return fm.fileExists(atPath: driveC.appendingPathComponent("windows/system32/gecko").path)
-        // Wine ships its own msvcp140 and friends, so the DLLs say nothing; the
-        // Redistributable's installer records itself in the registry.
+        // Wine ships its own msvcp140 and vcruntime140 and writes the
+        // VC\Runtimes registry keys itself, so neither says anything. MFC comes
+        // only with the Redistributable.
         case .vcRedist:
-            let registry = (try? String(contentsOf: prefix.appendingPathComponent("system.reg"), encoding: .utf8)) ?? ""
-            return registry.contains("VisualStudio\\\\14.0\\\\VC\\\\Runtimes\\\\x64")
+            return fm.fileExists(atPath: driveC.appendingPathComponent("windows/system32/mfc140u.dll").path)
         case .dotNetDesktop8, .dotNetDesktop9, .dotNetDesktop10:
             let shared = driveC.appendingPathComponent("Program Files/dotnet/shared/Microsoft.WindowsDesktop.App")
             let major = dotNetChannel!.split(separator: ".").first.map(String.init) ?? ""
@@ -98,10 +98,21 @@ public enum Component: String, Sendable, CaseIterable, Codable, Identifiable {
         }
     }
 
+    /// DLLs the Visual C++ Redistributable puts in system32. The engine has
+    /// its own msvcp140, vcruntime140 and concrt140, so in practice a program
+    /// misses MFC (mfc140u) or C++ AMP, which only the redistributable brings.
+    public static func isVCRedistDLL(_ name: String) -> Bool {
+        let dll = name.lowercased()
+        return ["mfc1", "mfcm1", "vcamp1", "msvcp14", "vcruntime14", "concrt14", "vccorlib14", "vcomp14"].contains { dll.hasPrefix($0) }
+    }
+
     /// What a program needs before it can start, from what its file says.
     public static func required(by facts: ProgramFacts, executable: URL) -> [Component] {
         var needed: [Component] = []
         if facts.risks.contains(.needsWineMono) { needed.append(.wineMono) }
+        for case .missingDLLs(let dlls) in facts.risks where dlls.contains(where: isVCRedistDLL) {
+            needed.append(.vcRedist)
+        }
         if facts.risks.contains(.needsDotNetRuntime), let runtime = dotNetRuntime(for: executable) { needed.append(runtime) }
         return needed
     }

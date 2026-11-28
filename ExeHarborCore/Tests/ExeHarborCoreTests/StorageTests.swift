@@ -171,6 +171,31 @@ struct StorageTests {
         #expect(!keeper.isRunning(prefix: FileManager.default.temporaryDirectory))
     }
 
+    @Test func mfcProgramsGetTheVisualCppRedistributable() {
+        let exe = URL(fileURLWithPath: "/Apps/Tool/tool.exe")
+        func facts(_ risks: [ProgramFacts.Risk]) -> ProgramFacts {
+            ProgramFacts(name: "Tool", isGUI: true, graphics: [], installer: nil, risks: risks)
+        }
+        #expect(Component.required(by: facts([.missingDLLs(["mfc140u.dll"])]), executable: exe) == [.vcRedist])
+        #expect(Component.required(by: facts([.missingDLLs(["winscard.dll"])]), executable: exe).isEmpty)
+        #expect(Component.required(by: facts([.needsWineMono, .missingDLLs(["winscard.dll", "vcamp140.dll"])]), executable: exe) == [.wineMono, .vcRedist])
+        #expect(LogFinding.missingDLL("mfc140u.dll").fix == .vcRedist)
+        #expect(!Component.isVCRedistDLL("msvcrt.dll"))
+    }
+
+    @Test func visualCppCountsAsInstalledOnlyWithMFC() throws {
+        let prefix = FileManager.default.temporaryDirectory.appendingPathComponent("eh-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: prefix) }
+        let system32 = prefix.appendingPathComponent("drive_c/windows/system32")
+        try FileManager.default.createDirectory(at: system32, withIntermediateDirectories: true)
+        // What a fresh Wine prefix already has: its own runtime and the registry keys.
+        try Data().write(to: system32.appendingPathComponent("vcruntime140.dll"))
+        try "[Software\\\\Microsoft\\\\VisualStudio\\\\14.0\\\\VC\\\\Runtimes\\\\x64]".write(to: prefix.appendingPathComponent("system.reg"), atomically: true, encoding: .utf8)
+        #expect(!Component.vcRedist.isInstalled(in: prefix))
+        try Data().write(to: system32.appendingPathComponent("mfc140u.dll"))
+        #expect(Component.vcRedist.isInstalled(in: prefix))
+    }
+
     @Test func dotNetRuntimeFromRuntimeConfig() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("eh-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -220,5 +245,37 @@ struct EngineSpaceTests {
         try EngineInstaller.checkSpace(for: .current, at: folder, available: 10_000_000_000)
         // The real volume of this Mac answers too.
         try EngineInstaller.checkSpace(for: .current, at: folder)
+    }
+}
+
+/// Downloads the real engine archive from GitHub (130 MB): run with
+/// `EXEHARBOR_NETWORK_TESTS=1 swift test --filter Resume`.
+@Suite("Resume", .enabled(if: ProcessInfo.processInfo.environment["EXEHARBOR_NETWORK_TESTS"] == "1"))
+struct ResumeTests {
+    final class Fractions: @unchecked Sendable {
+        let lock = NSLock()
+        var values: [Double] = []
+        func add(_ value: Double) { lock.withLock { values.append(value) } }
+        var last: Double { lock.withLock { values.last ?? 0 } }
+        var first: Double { lock.withLock { values.first ?? 0 } }
+    }
+
+    @Test func anInterruptedDownloadContinues() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("resume-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let descriptor = EngineDescriptor.current
+        let first = Fractions()
+        let task = Task { try await Downloader.fetch(descriptor.url, sha256: nil, resumeFolder: folder) { first.add($0) } }
+        while first.last < 0.2 { try await Task.sleep(for: .milliseconds(50)) }
+        task.cancel()
+        await #expect(throws: (any Error).self) { try await task.value }
+        let saved = folder.appendingPathComponent(Downloader.resumeName(for: descriptor.url))
+        #expect(FileManager.default.fileExists(atPath: saved.path))
+
+        let second = Fractions()
+        let file = try await Downloader.fetch(descriptor.url, sha256: descriptor.sha256, resumeFolder: folder) { second.add($0) }
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect(second.first >= 0.15, "the second run started at \(second.first), not where the first stopped")
+        #expect(!FileManager.default.fileExists(atPath: saved.path))
     }
 }

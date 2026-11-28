@@ -155,7 +155,7 @@ struct PerformanceView: View {
                 }
                 Text("Close other apps and keep the Mac on power for steady numbers. It takes about two minutes.")
                     .font(.caption).foregroundStyle(.secondary)
-                if ProcessInfo.processInfo.isLowPowerModeEnabled {
+                if PowerState.shared.isLowPowerModeEnabled {
                     Label("Low Power Mode is on: the numbers will be lower than this Mac can do.", systemImage: "battery.25percent")
                         .foregroundStyle(.orange)
                 }
@@ -224,7 +224,7 @@ struct PerformanceView: View {
                 }
                 results = (try? library.database?.benchResults()) ?? []
             } catch {
-                library.errorMessage = error.localizedDescription
+                library.errorMessage = ErrorText.describe(error)
             }
             step = nil
         }
@@ -256,7 +256,7 @@ struct EngineView: View {
                             try EngineInstaller.verifySignature(of: layout.loaderApp, teamID: d.teamID)
                             check = String(localized: "The signature is valid.", bundle: AppLocale.bundle)
                         } catch {
-                            check = error.localizedDescription
+                            check = ErrorText.describe(error)
                         }
                     }
                     if let check { Text(verbatim: check).foregroundStyle(.secondary) }
@@ -331,7 +331,7 @@ struct SettingsView: View {
                 }
                 defaultAppMessage = String(localized: "Done.", bundle: AppLocale.bundle)
             } catch {
-                defaultAppMessage = error.localizedDescription
+                defaultAppMessage = ErrorText.describe(error)
             }
         }
     }

@@ -38,7 +38,7 @@ struct InspectionSheet: View {
                 if !facts.graphics.isEmpty {
                     GridRow {
                         Text("Graphics").foregroundStyle(.secondary)
-                        Text(verbatim: facts.graphics.map(GraphicsNames.name).sorted().joined(separator: ", "))
+                        Text(verbatim: GraphicsNames.list(facts.graphics))
                     }
                 }
             }
@@ -113,6 +113,8 @@ struct RiskRow: View {
             Text("It needs .NET Framework: ExeHarbor installs Wine Mono into its environment before it first runs (about 80 MB).")
         case .needsDotNetRuntime:
             Text("It needs the .NET Desktop Runtime: ExeHarbor installs it from Microsoft into its environment before it first runs.")
+        case .missingDLLs(let dlls) where dlls.allSatisfy(Component.isVCRedistDLL):
+            Text("It needs \(dlls.joined(separator: ", ")) from the Visual C++ Redistributable: ExeHarbor installs it from Microsoft into its environment before it first runs.")
         case .missingDLLs(let dlls):
             Text("It needs \(dlls.joined(separator: ", ")), which the engine does not have. It may not start.")
         }
@@ -120,6 +122,11 @@ struct RiskRow: View {
 }
 
 enum GraphicsNames {
+    /// Oldest to newest, as the enum lists them ("Direct3D 9, Direct3D 11", not "11, 9").
+    static func list<APIs: Collection<GraphicsAPI>>(_ apis: APIs) -> String {
+        GraphicsAPI.allCases.filter(apis.contains).map(name).joined(separator: ", ")
+    }
+
     static func name(_ api: GraphicsAPI) -> String {
         switch api {
         case .directDraw: "DirectDraw"

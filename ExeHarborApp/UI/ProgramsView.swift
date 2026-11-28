@@ -159,7 +159,7 @@ struct ProgramDetailView: View {
                 }
             }
             Section("Performance") {
-                if ProcessInfo.processInfo.isLowPowerModeEnabled {
+                if PowerState.shared.isLowPowerModeEnabled {
                     Label("Low Power Mode is on: the Mac slows its processor and graphics, and games run slower.", systemImage: "battery.25percent")
                         .foregroundStyle(.orange)
                 }
@@ -182,7 +182,7 @@ struct ProgramDetailView: View {
                     }
                 if !program.graphics.isEmpty {
                     LabeledContent("Detected graphics") {
-                        Text(verbatim: program.graphicsAPIs.map(GraphicsNames.name).sorted().joined(separator: ", "))
+                        Text(verbatim: GraphicsNames.list(program.graphicsAPIs))
                     }
                 }
                 Text("Settings apply the next time it starts. msync and the core count apply when its environment starts anew.")

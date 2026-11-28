@@ -15,7 +15,7 @@ public enum LogFinding: Sendable, Equatable, Hashable {
         switch self {
         case .needsWineMono: .wineMono
         case .needsGecko: .wineGecko
-        case .missingDLL(let dll) where dll.hasPrefix("msvcp") || dll.hasPrefix("vcruntime") || dll.hasPrefix("concrt"): .vcRedist
+        case .missingDLL(let dll) where Component.isVCRedistDLL(dll): .vcRedist
         default: nil
         }
     }

@@ -66,9 +66,67 @@ public enum ProgramInspector {
             version: strings["ProductVersion"] ?? strings["FileVersion"],
             machine: pe.machine,
             isGUI: pe.subsystem != .console,
-            graphics: pe.graphicsAPIs,
+            graphics: pe.graphicsAPIs.union(isOwnFolder ? neighbourGraphics(in: folder, siblings: siblings) : []),
             installer: installerKind(pe, strings: strings, fileName: fileName),
             risks: risks(pe, siblings: siblings, scanNeighbours: isOwnFolder, engineModules: engineModules))
+    }
+
+    /// Game engines often keep the renderer in a DLL next to the program
+    /// (Unigine_x86.dll, UnityPlayer.dll) and load Direct3D by name at run
+    /// time, so the .exe imports nothing that says so. The DLLs in the
+    /// program's own folder are read too: their imports, and the names of the
+    /// Direct3D and Vulkan DLLs written in them (ASCII or UTF-16). OpenGL is
+    /// left out here: toolkits such as Qt name it without drawing in 3D.
+    static func neighbourGraphics(in folder: URL, siblings: [String]) -> Set<GraphicsAPI> {
+        var apis = Set<GraphicsAPI>()
+        let dlls = siblings.filter { !$0.contains("/") && $0.lowercased().hasSuffix(".dll") }.prefix(64)
+        for name in dlls {
+            let url = folder.appendingPathComponent(name)
+            guard let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize, size <= 32 << 20 else { continue }
+            if let pe = try? PEFile(url: url) {
+                apis.formUnion(pe.graphicsAPIs.subtracting([.openGL, .directDraw, .direct3D8]))
+            }
+            guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { continue }
+            data.withUnsafeBytes { apis.formUnion(graphicsDLLNames(in: $0)) }
+        }
+        return apis
+    }
+
+    /// One pass over the bytes for "d3d9.dll", "d3d10.dll", "d3d10_1.dll",
+    /// "d3d11.dll", "d3d12.dll" and "vulkan-1.dll", any case, ASCII or UTF-16.
+    static func graphicsDLLNames(in bytes: UnsafeRawBufferPointer) -> Set<GraphicsAPI> {
+        var found = Set<GraphicsAPI>()
+        let count = bytes.count
+        @inline(__always) func lower(_ i: Int) -> UInt8 { let b = bytes[i]; return b >= 65 && b <= 90 ? b + 32 : b }
+        /// Whether `text` (lowercase ASCII) is at `i`, one byte per character or two (UTF-16).
+        func matches(_ text: StaticString, at i: Int, stride: Int) -> Bool {
+            let n = text.utf8CodeUnitCount
+            guard i + n * stride <= count else { return false }
+            let p = text.utf8Start
+            for k in 0..<n {
+                if lower(i + k * stride) != p[k] { return false }
+                if stride == 2, bytes[i + k * 2 + 1] != 0 { return false }
+            }
+            return true
+        }
+        var i = 0
+        while i < count - 8 {
+            let b = bytes[i]
+            if b == 0x64 || b == 0x44 {             // d or D
+                for stride in [1, 2] {
+                    guard matches("d3d", at: i, stride: stride) else { continue }
+                    let rest = i + 3 * stride
+                    if matches("9.dll", at: rest, stride: stride) { found.insert(.direct3D9) }
+                    else if matches("10.dll", at: rest, stride: stride) || matches("10_1.dll", at: rest, stride: stride) { found.insert(.direct3D10) }
+                    else if matches("11.dll", at: rest, stride: stride) { found.insert(.direct3D11) }
+                    else if matches("12.dll", at: rest, stride: stride) { found.insert(.direct3D12) }
+                }
+            } else if b == 0x76 || b == 0x56 {      // v or V
+                if matches("vulkan-1.dll", at: i, stride: 1) || matches("vulkan-1.dll", at: i, stride: 2) { found.insert(.vulkan) }
+            }
+            i += 1
+        }
+        return found
     }
 
     /// A file name without versions, architectures and installer words:
