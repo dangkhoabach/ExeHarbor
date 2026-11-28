@@ -118,7 +118,9 @@ EXPECTED='<key>com.apple.security.app-sandbox</key>'
 echo "    team OK, entitlements OK, hardened runtime OK, architectures: $ARCHS_BUILT"
 
 echo "==> Creating DMG"
-DMG_PATH="$OUT_DIR/ExeHarbor-$VERSION.dmg"
+# Named by chip, as the admin panel's "macOS (Apple Silicon)" platform expects; there is no
+# Intel build, the engine runs on Apple silicon only.
+DMG_PATH="$OUT_DIR/ExeHarbor-$VERSION-AppleSilicon.dmg"
 rm -f "$DMG_PATH"
 create-dmg \
   --volname "$APP_NAME" \
@@ -156,7 +158,7 @@ DMG_SHA256=$(shasum -a 256 "$DMG_PATH" | cut -d" " -f1)
 
 cp -R "$APP_PATH" "$OUT_DIR/"
 echo ""
-echo "==> Done. Upload these two files at https://admin.dangkhoabach.vn (app: exeharbor):"
+echo "==> Done. Upload these two files at https://admin.dangkhoabach.vn (app: exeharbor), platform macOS (Apple Silicon):"
 echo "    Installer:         $DMG_PATH"
 echo "    Sparkle signature:  $DMG_PATH.sig"
 echo "    Installer SHA-256: $DMG_SHA256"

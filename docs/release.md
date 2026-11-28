@@ -38,7 +38,8 @@ It prompts for the version (Enter keeps the current one), writes it into
 (Core) → app tests → Release build (arm64, temporary DerivedData) → verify the signature,
 Hardened Runtime, Team ID, entitlements, architecture and the bundled launcher and rules → DMG →
 Sparkle signature under the `exeharbor` account. Output lands in `release-output/<version>/`
-(gitignored): the `.dmg`, its `.sig` and the `.app` for `scripts/install-local.sh`.
+(gitignored): `ExeHarbor-<version>-AppleSilicon.dmg`, its `.sig` and the `.app` for
+`scripts/install-local.sh`. There is no Intel build: the engine runs on Apple silicon only.
 
 The version must be `MAJOR.MINOR.PATCH` and not lower than the current one, since Sparkle never
 offers a lower one. If anything fails after the version was written, `Info.plist` is restored.
@@ -58,5 +59,18 @@ release of ExeHarbor:
 
 ## Upload
 
-At admin.dangkhoabach.vn › App Releases (`exeharbor`): the DMG and the content of its `.sig`
-file. Publish the same DMG as a GitHub Release with the tag.
+Go to **admin.dangkhoabach.vn → Apps**, use "Publish new app" for the first release (slug
+`exeharbor`) or "Republish" afterwards, tick **macOS (Apple Silicon)** only, then upload:
+
+| Platform | Installer file | Sparkle signature (.sig) |
+|---|---|---|
+| macOS (Apple Silicon) | `ExeHarbor-<version>-AppleSilicon.dmg` | `ExeHarbor-<version>-AppleSilicon.dmg.sig` |
+
+The admin panel writes `updates.dangkhoabach.vn/exeharbor/appcast.xml`, which `SUFeedURL` points
+at, with `sparkle:hardwareRequirements` arm64. Compare the SHA-256 the script printed with the
+uploaded file.
+
+Then tag the commit that set the version and publish a GitHub release from that tag, titled
+`ExeHarbor <version>`, with the English release notes, an Install paragraph (**Open Anyway** on
+first launch, **Check for Updates…** for an installed copy) and the DMG's SHA-256. Attach the same
+DMG that went to the admin panel, not a rebuild.
