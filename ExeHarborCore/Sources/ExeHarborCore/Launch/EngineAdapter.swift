@@ -1,0 +1,92 @@
+import Foundation
+
+/// A ready-to-run command: what to exec, with which arguments and variables.
+public struct LaunchCommand: Sendable, Equatable {
+    public var arguments: [String]
+    public var environment: [String: String]
+    public var workingDirectory: URL
+}
+
+/// The one place that knows an engine's variables and conventions; the rest
+/// of ExeHarbor speaks in `LaunchPlan`s. Another engine is another adapter.
+public protocol EngineAdapter: Sendable {
+    var layout: EngineLayout { get }
+    func command(for plan: LaunchPlan, prefix: URL) -> LaunchCommand
+}
+
+/// Mach9 v0.4.0. Every variable here was checked on that build before it was used.
+public struct Mach9Adapter: EngineAdapter {
+    public let layout: EngineLayout
+
+    public init(layout: EngineLayout) { self.layout = layout }
+
+    public func command(for plan: LaunchPlan, prefix: URL) -> LaunchCommand {
+        var env = EnvironmentStore.baseEnvironment(prefix: prefix)
+        // Read only where the wineserver session starts (msync, CPU count):
+        // ServerKeeper starts the session with the same values.
+        env.merge(Self.sessionEnvironment(msync: plan.msync, cpuCount: plan.cpuCount)) { _, new in new }
+        if plan.metalHUD { env["MTL_HUD_ENABLED"] = "1" }
+        let exeName = plan.executable.lastPathComponent
+        if plan.graphics == .wined3d, !plan.isInstallerPackage {
+            // compatdb.so rule format: one line, matcher then settings.
+            env["WINE_COMPATDB"] = "exe=\(exeName);d3d9=wined3d;dxgi=wined3d"
+        }
+        let program = Self.windowsPath(plan.executable)
+        let arguments = plan.isInstallerPackage ? ["msiexec", "/i", program] + plan.arguments : [program] + plan.arguments
+        return LaunchCommand(arguments: arguments, environment: env, workingDirectory: plan.workingDirectory)
+    }
+
+    public static func sessionEnvironment(msync: Bool, cpuCount: Int?) -> [String: String] {
+        var env = ["WINEMSYNC": msync ? "1" : "0"]
+        if let cpuCount { env["WINENCPU"] = "\(cpuCount)" }
+        return env
+    }
+
+    /// A Mac path as Windows sees it: through drive C: when it is inside the
+    /// prefix, through Z: (the whole disk) otherwise.
+    public static func windowsPath(_ url: URL, prefix: URL? = nil) -> String {
+        let path = url.standardizedFileURL.path
+        if let prefix {
+            let driveC = prefix.appendingPathComponent("drive_c").standardizedFileURL.path
+            if path.hasPrefix(driveC + "/") {
+                return "C:" + String(path.dropFirst(driveC.count)).replacingOccurrences(of: "/", with: "\\")
+            }
+        }
+        return "Z:" + path.replacingOccurrences(of: "/", with: "\\")
+    }
+
+    /// The Mac path of a Windows path in this prefix (`C:\…`, `Z:\…`), or nil.
+    public static func macPath(_ windows: String, prefix: URL) -> URL? {
+        let normalized = windows.replacingOccurrences(of: "\\", with: "/")
+        guard normalized.count >= 2, normalized.dropFirst().first == ":" else { return nil }
+        let drive = normalized.prefix(1).lowercased()
+        let rest = String(normalized.dropFirst(2))
+        switch drive {
+        case "c": return URL(fileURLWithPath: prefix.appendingPathComponent("drive_c").path + rest)
+        case "z": return URL(fileURLWithPath: rest.isEmpty ? "/" : rest)
+        default:
+            let link = prefix.appendingPathComponent("dosdevices/\(drive):")
+            guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: link.path) else { return nil }
+            let base = target.hasPrefix("/") ? URL(fileURLWithPath: target) : prefix.appendingPathComponent("dosdevices").appendingPathComponent(target)
+            return URL(fileURLWithPath: base.standardizedFileURL.path + rest)
+        }
+    }
+}
+
+/// The file a shortcut app's launcher reads (`Contents/Resources/launch.conf`):
+/// one setting per line, `env NAME=value`, `arg value`, `cwd path`, `log path`.
+/// The launcher sets the variables, opens the log, changes directory and
+/// execs the engine's loader through `Contents/MacOS/loader`.
+public enum LaunchConfig {
+    public static func text(_ command: LaunchCommand, log: URL) -> String {
+        var lines: [String] = []
+        for key in command.environment.keys.sorted() {
+            lines.append("env \(key)=\(command.environment[key]!)")
+        }
+        lines.append("cwd \(command.workingDirectory.path)")
+        lines.append("log \(log.path)")
+        lines += command.arguments.map { "arg \($0)" }
+        // A value holding a line break would end its line early: none may.
+        return lines.map { $0.replacingOccurrences(of: "\n", with: " ") }.joined(separator: "\n") + "\n"
+    }
+}

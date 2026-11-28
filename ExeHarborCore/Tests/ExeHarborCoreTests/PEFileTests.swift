@@ -1,0 +1,227 @@
+import Foundation
+import ImageIO
+import Testing
+@testable import ExeHarborCore
+
+@Suite("PE files")
+struct PEFileTests {
+    @Test func readsMachineSubsystemAndBitness() throws {
+        let x64 = try PEFile(source: DataSource(PEBuilder(machine: 0x8664, is64Bit: true, subsystem: 2).build()))
+        #expect(x64.machine == .x64)
+        #expect(x64.is64Bit)
+        #expect(x64.subsystem == .gui)
+
+        let x86 = try PEFile(source: DataSource(PEBuilder(machine: 0x014C, is64Bit: false, subsystem: 3).build()))
+        #expect(x86.machine == .x86)
+        #expect(!x86.is64Bit)
+        #expect(x86.subsystem == .console)
+
+        let arm = try PEFile(source: DataSource(PEBuilder(machine: 0xAA64).build()))
+        #expect(arm.machine == .arm64)
+    }
+
+    @Test func readsImportsAndDelayImportsLowercased() throws {
+        let pe = try PEFile(source: DataSource(PEBuilder(imports: ["KERNEL32.dll", "d3d11.dll", "USER32.dll"],
+                                                         delayImports: ["WebView2Loader.dll"]).build()))
+        #expect(pe.imports == ["d3d11.dll", "kernel32.dll", "user32.dll", "webview2loader.dll"])
+        #expect(pe.graphicsAPIs == [.direct3D11])
+    }
+
+    @Test func detectsDotNet() throws {
+        #expect(try PEFile(source: DataSource(PEBuilder(isDotNet: true).build())).isDotNet)
+        #expect(try !PEFile(source: DataSource(PEBuilder().build())).isDotNet)
+    }
+
+    @Test func readsVersionStrings() throws {
+        let pe = try PEFile(source: DataSource(PEBuilder(versionStrings: [
+            "CompanyName": "Northwind", "ProductName": "Example Tool", "ProductVersion": "2.5.1",
+        ]).build()))
+        #expect(pe.versionStrings["CompanyName"] == "Northwind")
+        #expect(pe.versionStrings["ProductName"] == "Example Tool")
+        #expect(pe.versionStrings["ProductVersion"] == "2.5.1")
+    }
+
+    @Test func readsVersionStringsTypedBinaryInBytes() throws {
+        let pe = try PEFile(source: DataSource(PEBuilder(versionStrings: ["CompanyName": "Microsoft Corporation", "ProductName": "Runtime"],
+                                                         binaryVersionStrings: true).build()))
+        #expect(pe.versionStrings["CompanyName"] == "Microsoft Corporation")
+        #expect(pe.versionStrings["ProductName"] == "Runtime")
+    }
+
+    @Test func buildsAnIcoFromTheIconGroup() throws {
+        let pe = try PEFile(source: DataSource(PEBuilder(iconPNG: PEBuilder.redPNG()).build()))
+        let ico = try #require(pe.iconData())
+        let source = try #require(CGImageSourceCreateWithData(ico as CFData, nil))
+        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        #expect(image.width == 32)
+        #expect(ShortcutAppBuilder.icns(fromICO: ico) != nil)
+        #expect(ShortcutAppBuilder.png(fromICO: ico) != nil)
+    }
+
+    @Test func findsTheOverlay() throws {
+        let data = PEBuilder(overlay: Data(repeating: 7, count: 1000)).build()
+        let pe = try PEFile(source: DataSource(data))
+        #expect(pe.overlayOffset == data.count - 1000)
+    }
+
+    @Test func rejectsWhatIsNotPE() {
+        #expect(throws: PEFile.ParseError.notPE) { try PEFile(source: DataSource(Data("hello".utf8))) }
+        #expect(throws: PEFile.ParseError.notPE) { try PEFile(source: DataSource(Data(count: 4096))) }
+    }
+
+    @Test func survivesTruncatedFiles() {
+        let data = PEBuilder(imports: ["a.dll"], versionStrings: ["ProductName": "X"]).build()
+        for length in stride(from: 0, to: data.count, by: 37) {
+            _ = try? PEFile(source: DataSource(data.prefix(length)))   // must not crash
+        }
+    }
+}
+
+@Suite("Program inspection")
+struct ProgramInspectorTests {
+    func write(_ builder: PEBuilder, name: String, in folder: URL, siblings: [String] = []) throws -> URL {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent(name)
+        try builder.build().write(to: url)
+        for sibling in siblings {
+            let path = folder.appendingPathComponent(sibling)
+            try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data().write(to: path)
+        }
+        return url
+    }
+
+    func temp() -> URL { FileManager.default.temporaryDirectory.appendingPathComponent("eh-\(UUID().uuidString)") }
+
+    @Test func recognisesNSISByItsPayload() throws {
+        var builder = PEBuilder(versionStrings: ["ProductName": "Example"])
+        builder.overlay = Data(count: 8) + Data("NullsoftInst".utf8) + Data(count: 100)
+        let url = try write(builder, name: "example.exe", in: temp())
+        #expect(ProgramInspector.inspect(url).installer == .nsis)
+    }
+
+    @Test func recognisesInnoSetupAndMSI() throws {
+        let inno = try write(PEBuilder(versionStrings: ["Comments": "This installation was built with Inno Setup."]), name: "a.exe", in: temp())
+        #expect(ProgramInspector.inspect(inno).installer == .innoSetup)
+        let folder = temp()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let msi = folder.appendingPathComponent("tool.msi")
+        try Data(count: 10).write(to: msi)
+        #expect(ProgramInspector.inspect(msi).installer == .msi)
+    }
+
+    @Test func aPlainProgramIsNoInstaller() throws {
+        let url = try write(PEBuilder(versionStrings: ["ProductName": "Editor"]), name: "editor.exe", in: temp())
+        let facts = ProgramInspector.inspect(url)
+        #expect(facts.installer == nil)
+        #expect(facts.name == "Editor")
+    }
+
+    @Test func flagsKernelAntiCheatInTheProgramsFolder() throws {
+        let url = try write(PEBuilder(), name: "game.exe", in: temp(), siblings: ["EasyAntiCheat/EasyAntiCheat_EOS.sys"])
+        let facts = ProgramInspector.inspect(url)
+        #expect(facts.isBlocked)
+        #expect(facts.risks.contains(.kernelAntiCheat("Easy Anti-Cheat")))
+    }
+
+    @Test func flagsWebView2ElectronAndDotNet() throws {
+        let web = try write(PEBuilder(delayImports: ["WebView2Loader.dll"]), name: "w.exe", in: temp())
+        #expect(ProgramInspector.inspect(web).risks.contains(.webView2))
+        let electron = try write(PEBuilder(), name: "e.exe", in: temp(), siblings: ["resources/app.asar"])
+        #expect(ProgramInspector.inspect(electron).risks.contains(.electron))
+        let net = try write(PEBuilder(isDotNet: true), name: "n.exe", in: temp())
+        #expect(ProgramInspector.inspect(net).risks.contains(.needsWineMono))
+        let core = try write(PEBuilder(), name: "c.exe", in: temp(), siblings: ["c.runtimeconfig.json"])
+        #expect(ProgramInspector.inspect(core).risks.contains(.needsDotNetRuntime))
+    }
+
+    @Test func reportsDLLsTheEngineLacksUnlessTheProgramShipsThem() throws {
+        let url = try write(PEBuilder(imports: ["KERNEL32.dll", "WinSCard.dll", "own.dll", "api-ms-win-core-x.dll"]),
+                            name: "p.exe", in: temp(), siblings: ["own.dll"])
+        let facts = ProgramInspector.inspect(url, engineModules: ["kernel32.dll"])
+        #expect(facts.risks.contains(.missingDLLs(["winscard.dll"])))
+    }
+
+    @Test func readableNamesFromFileNames() {
+        #expect(ProgramInspector.readableName(fromFileName: "vlc-3.0.24-win64") == "vlc")
+        #expect(ProgramInspector.readableName(fromFileName: "Yaak_2026.9.1_x64-setup") == "Yaak")
+        #expect(ProgramInspector.readableName(fromFileName: "npp.8.9.9.1.Installer.x64") == "npp")
+        #expect(ProgramInspector.readableName(fromFileName: "SteamSetup") == "SteamSetup")
+        #expect(ProgramInspector.readableName(fromFileName: "7z2606-x64") == "7z2606")
+        #expect(ProgramInspector.readableName(fromFileName: "setup") == "setup")
+    }
+
+    @Test func doesNotSearchSharedFoldersForDrivers() throws {
+        let downloads = try #require(FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first)
+        #expect(ProgramInspector.isSharedUserFolder(downloads))
+        #expect(ProgramInspector.isSharedUserFolder(downloads.appendingPathComponent("SomeProgram")))
+        #expect(!ProgramInspector.isSharedUserFolder(FileManager.default.temporaryDirectory.appendingPathComponent("Program")))
+    }
+}
+
+/// Real installers and programs from the maintainer's test folder (skipped elsewhere).
+@Suite("Lab files", .enabled(if: Lab.isPresent))
+struct LabFileTests {
+    @Test func sevenZipInThreeArchitectures() throws {
+        let p = "prefixes/g1-selfsigned-ext/drive_c"
+        #expect(try PEFile(url: Lab.file("\(p)/7z64/7z.exe")).machine == .x64)
+        #expect(try PEFile(url: Lab.file("\(p)/7z32/7z.exe")).machine == .x86)
+        #expect(try PEFile(url: Lab.file("\(p)/7za64/7z.exe")).machine == .arm64)
+    }
+
+    @Test func installersAreRecognised() {
+        #expect(ProgramInspector.inspect(Lab.file("downloads/npp/npp.8.9.9.1.Installer.x64.exe")).installer == .nsis)
+        #expect(ProgramInspector.inspect(Lab.file("downloads/vlc/vlc-3.0.24-win64.exe")).installer == .nsis)
+        #expect(ProgramInspector.inspect(Lab.file("downloads/steam/SteamSetup.exe")).installer == .nsis)
+        #expect(ProgramInspector.inspect(Lab.file("downloads/heaven/Unigine_Heaven-4.0.exe")).installer == .innoSetup)
+        #expect(ProgramInspector.inspect(Lab.file("downloads/audacity/audacity-win-4.0.2-x86_64.msi")).installer == .msi)
+        #expect(ProgramInspector.inspect(Lab.file("downloads/7zip/7z2606-x64.exe")).installer != nil)
+    }
+
+    @Test func installedProgramsAreNotInstallers() {
+        let npp = ProgramInspector.inspect(Lab.file("prefixes/app-npp/drive_c/Program Files/Notepad++/notepad++.exe"))
+        #expect(npp.installer == nil)
+        #expect(npp.name == "Notepad++")
+        #expect(npp.machine == .x64)
+    }
+
+    @Test func notepadPlusPlusHasAnIcon() throws {
+        let pe = try PEFile(url: Lab.file("prefixes/app-npp/drive_c/Program Files/Notepad++/notepad++.exe"))
+        let ico = try #require(pe.iconData())
+        #expect(ShortcutAppBuilder.icns(fromICO: ico) != nil)
+    }
+
+    @Test func keePassNeedsWineMonoAndKeePassXCLacksWinSCard() throws {
+        #expect(ProgramInspector.inspect(Lab.file("prefixes/app-keepass/drive_c/KeePass/KeePass.exe")).risks.contains(.needsWineMono))
+        let engine = EngineLayout(root: Lab.file("engine/v0.4.0/wine"))
+        let modules = engine.moduleNames()
+        #expect(modules.contains("kernel32.dll"))
+        #expect(modules.contains("d3d11.dll"))
+        let xc = ProgramInspector.inspect(Lab.file("prefixes/app-keepassxc/drive_c/Program Files/KeePassXC/KeePassXC.exe"), engineModules: modules)
+        let missing = xc.risks.compactMap { if case .missingDLLs(let d) = $0 { d } else { nil } }.flatMap { $0 }
+        #expect(missing.contains("winscard.dll"))
+    }
+
+    @Test func microsoftRedistributableNamesItsPublisher() throws {
+        let file = Lab.file("downloads/vcredist/vc_redist.x64.exe")
+        try #require(FileManager.default.fileExists(atPath: file.path))
+        #expect(try PEFile(url: file).versionStrings["CompanyName"] == "Microsoft Corporation")
+        try ComponentInstaller.checkMicrosoftFile(file, requested: URL(string: "https://aka.ms/x")!)
+    }
+
+    @Test func graphicsAPIsOfTheBenchmarks() throws {
+        let gm = try PEFile(url: Lab.file("prefixes/app-gravity/drive_c/Program Files/GravityMark/bin/GravityMark.exe"))
+        #expect(gm.machine == .x64)
+        let arm = try PEFile(url: Lab.file("prefixes/app-gravity-arm64/drive_c/Program Files/GravityMark/bin/GravityMark.exe"))
+        #expect(arm.machine == .arm64)
+    }
+
+    @Test func notepadPlusPlusStartMenuShortcut() throws {
+        let prefix = Lab.file("prefixes/app-npp")
+        let link = try #require(WindowsShortcut(url: prefix.appendingPathComponent("drive_c/ProgramData/Microsoft/Windows/Start Menu/Programs/Notepad++.lnk")))
+        #expect(link.target.lowercased().hasSuffix("notepad++.exe"))
+        let found = InstalledProgramScanner.scan(prefix: prefix)
+        #expect(found.contains { $0.executable.lastPathComponent.lowercased() == "notepad++.exe" })
+        #expect(!found.contains { $0.name.lowercased().contains("uninstall") })
+    }
+}

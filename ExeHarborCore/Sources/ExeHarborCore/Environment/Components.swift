@@ -1,0 +1,158 @@
+import Foundation
+
+/// Extra pieces a program can need, installed into one environment from the
+/// publisher's own servers.
+public enum Component: String, Sendable, CaseIterable, Codable, Identifiable {
+    /// .NET Framework programs (WinForms, WPF on Framework). The engine does not ship it.
+    case wineMono
+    /// Web pages inside programs (MSHTML). The engine does not ship it.
+    case wineGecko
+    case vcRedist
+    case dotNetDesktop8, dotNetDesktop9, dotNetDesktop10
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .wineMono: "Wine Mono 11.3.0 (.NET Framework)"
+        case .wineGecko: "Wine Gecko 2.47.4 (web views)"
+        case .vcRedist: "Microsoft Visual C++ Redistributable"
+        case .dotNetDesktop8: ".NET Desktop Runtime 8"
+        case .dotNetDesktop9: ".NET Desktop Runtime 9"
+        case .dotNetDesktop10: ".NET Desktop Runtime 10"
+        }
+    }
+
+    struct Download {
+        var url: URL
+        /// Pinned when the publisher keeps the file fixed; Microsoft replaces
+        /// the file behind its links with each update, so those are checked by
+        /// the server they come from and the signer named in the file instead.
+        var sha256: String?
+        var arguments: [String]
+        var runsThroughMsiexec: Bool
+    }
+
+    var downloads: [Download] {
+        switch self {
+        case .wineMono:
+            [Download(url: AddOn.wineMono.url, sha256: AddOn.wineMono.sha256, arguments: ["/qn"], runsThroughMsiexec: true)]
+        case .wineGecko:
+            [AddOn.wineGecko64, AddOn.wineGecko32].map { Download(url: $0.url, sha256: $0.sha256, arguments: ["/qn"], runsThroughMsiexec: true) }
+        case .vcRedist:
+            ["x64", "x86"].map {
+                Download(url: URL(string: "https://aka.ms/vs/17/release/vc_redist.\($0).exe")!, sha256: nil,
+                         arguments: ["/install", "/quiet", "/norestart"], runsThroughMsiexec: false)
+            }
+        case .dotNetDesktop8, .dotNetDesktop9, .dotNetDesktop10:
+            [Download(url: URL(string: "https://aka.ms/dotnet/\(dotNetChannel!)/windowsdesktop-runtime-win-x64.exe")!, sha256: nil,
+                      arguments: ["/install", "/quiet", "/norestart"], runsThroughMsiexec: false)]
+        }
+    }
+
+    var dotNetChannel: String? {
+        switch self {
+        case .dotNetDesktop8: "8.0"
+        case .dotNetDesktop9: "9.0"
+        case .dotNetDesktop10: "10.0"
+        default: nil
+        }
+    }
+
+    /// The .NET Desktop Runtime a framework-dependent program asks for in
+    /// its `<name>.runtimeconfig.json`.
+    public static func dotNetRuntime(for executable: URL) -> Component? {
+        let config = executable.deletingPathExtension().appendingPathExtension("runtimeconfig.json")
+        guard let data = try? Data(contentsOf: config),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let options = json["runtimeOptions"] as? [String: Any] else { return nil }
+        let frameworks = (options["frameworks"] as? [[String: Any]]) ?? [options["framework"] as? [String: Any]].compactMap { $0 }
+        for framework in frameworks {
+            guard let version = framework["version"] as? String, let major = version.split(separator: ".").first else { continue }
+            switch major {
+            case "8": return .dotNetDesktop8
+            case "9": return .dotNetDesktop9
+            case "10": return .dotNetDesktop10
+            default: continue
+            }
+        }
+        return nil
+    }
+
+    /// Whether it is already in the environment.
+    public func isInstalled(in prefix: URL) -> Bool {
+        let fm = FileManager.default
+        let driveC = prefix.appendingPathComponent("drive_c")
+        switch self {
+        case .wineMono: return fm.fileExists(atPath: driveC.appendingPathComponent("windows/mono").path)
+        case .wineGecko: return fm.fileExists(atPath: driveC.appendingPathComponent("windows/system32/gecko").path)
+        // Wine ships its own msvcp140 and friends, so the DLLs say nothing; the
+        // Redistributable's installer records itself in the registry.
+        case .vcRedist:
+            let registry = (try? String(contentsOf: prefix.appendingPathComponent("system.reg"), encoding: .utf8)) ?? ""
+            return registry.contains("VisualStudio\\\\14.0\\\\VC\\\\Runtimes\\\\x64")
+        case .dotNetDesktop8, .dotNetDesktop9, .dotNetDesktop10:
+            let shared = driveC.appendingPathComponent("Program Files/dotnet/shared/Microsoft.WindowsDesktop.App")
+            let major = dotNetChannel!.split(separator: ".").first.map(String.init) ?? ""
+            return ((try? fm.contentsOfDirectory(atPath: shared.path)) ?? []).contains { $0.hasPrefix(major + ".") }
+        }
+    }
+
+    /// What a program needs before it can start, from what its file says.
+    public static func required(by facts: ProgramFacts, executable: URL) -> [Component] {
+        var needed: [Component] = []
+        if facts.risks.contains(.needsWineMono) { needed.append(.wineMono) }
+        if facts.risks.contains(.needsDotNetRuntime), let runtime = dotNetRuntime(for: executable) { needed.append(runtime) }
+        return needed
+    }
+
+    static let microsoftHosts = ["download.visualstudio.microsoft.com", "builds.dotnet.microsoft.com", "download.microsoft.com"]
+}
+
+public enum ComponentInstaller {
+    public enum Failure: Error, LocalizedError, Equatable {
+        case untrustedSource(String)
+        case installerFailed(String, Int32)
+
+        public var errorDescription: String? {
+            switch self {
+            case .untrustedSource(let detail): "The download did not come from the expected publisher: \(detail)"
+            case .installerFailed(let name, let status): "\(name) did not install (status \(status))."
+            }
+        }
+    }
+
+    public static func install(_ component: Component, into prefix: URL, engine: EngineLayout, log: URL,
+                               progress: @escaping @Sendable (Double) -> Void) async throws {
+        let downloads = component.downloads
+        for (index, item) in downloads.enumerated() {
+            let file = try await Downloader.fetch(item.url, sha256: item.sha256,
+                                                  allowedHosts: item.sha256 == nil ? Component.microsoftHosts : nil) { fraction in
+                progress((Double(index) + fraction * 0.7) / Double(downloads.count))
+            }
+            defer { try? FileManager.default.removeItem(at: file) }
+            if item.sha256 == nil {
+                try checkMicrosoftFile(file, requested: item.url)
+            }
+            let env = EnvironmentStore.baseEnvironment(prefix: prefix)
+            let program = Mach9Adapter.windowsPath(file)
+            let arguments = item.runsThroughMsiexec ? ["msiexec", "/i", program] + item.arguments : [program] + item.arguments
+            let result = try await ProcessRunner.run(engine.wine, arguments, environment: env, log: log)
+            _ = try await ProcessRunner.run(engine.wineserver, ["-w"], environment: env)
+            // 3010: installed, a restart is wanted (there is none to do in Wine).
+            guard result.status == 0 || result.status == 3010 else {
+                throw Failure.installerFailed(component.displayName, result.status)
+            }
+            progress(Double(index + 1) / Double(downloads.count))
+        }
+    }
+
+    /// A Microsoft installer must say it is Microsoft's in its version information.
+    static func checkMicrosoftFile(_ file: URL, requested: URL) throws {
+        guard let pe = try? PEFile(url: file) else { throw Failure.untrustedSource("not a Windows program") }
+        let company = pe.versionStrings["CompanyName"] ?? ""
+        guard company == "Microsoft Corporation" else {
+            throw Failure.untrustedSource("signed as \"\(company)\" (from \(requested.absoluteString))")
+        }
+    }
+}

@@ -1,0 +1,117 @@
+import Foundation
+
+/// Known programs and what they need, shipped as JSON with the app and
+/// reviewed in public; no server, nothing collected.
+public struct CompatRule: Sendable, Codable, Equatable {
+    public struct Match: Sendable, Codable, Equatable {
+        public var fileName: String?
+        public var productName: String?
+        public var companyName: String?
+        /// Applies to versions below this one (dotted numbers).
+        public var versionBelow: String?
+        public var versionFrom: String?
+        public var sha256: String?
+        /// A file or folder next to the program, relative, e.g. `EasyAntiCheat/EasyAntiCheat_EOS.sys`.
+        public var siblingFile: String?
+    }
+
+    public enum Verdict: String, Sendable, Codable {
+        case works, issues, broken
+    }
+
+    public struct Settings: Sendable, Codable, Equatable {
+        public var graphics: GraphicsBackend?
+        public var retina: Bool?
+        public var cpuCount: Int?
+        public var msync: Bool?
+        public var arguments: [String]?
+    }
+
+    public struct Verified: Sendable, Codable, Equatable {
+        public var engine: String
+        public var macOS: String
+        public var date: String
+    }
+
+    public var id: String
+    public var match: Match
+    public var verdict: Verdict
+    public var set: Settings?
+    public var note: String
+    public var verified: Verified?
+}
+
+/// What a rule is matched against.
+public struct ProgramIdentity: Sendable, Equatable {
+    public var fileName: String
+    public var productName: String?
+    public var companyName: String?
+    public var version: String?
+    public var sha256: String?
+    public var folder: URL?
+
+    public init(fileName: String, productName: String? = nil, companyName: String? = nil,
+                version: String? = nil, sha256: String? = nil, folder: URL? = nil) {
+        self.fileName = fileName
+        self.productName = productName
+        self.companyName = companyName
+        self.version = version
+        self.sha256 = sha256
+        self.folder = folder
+    }
+}
+
+public struct CompatDatabase: Sendable {
+    public let rules: [CompatRule]
+
+    public init(rules: [CompatRule]) { self.rules = rules }
+
+    public init(json: Data) throws {
+        struct File: Decodable { var version: Int; var rules: [CompatRule] }
+        rules = try JSONDecoder().decode(File.self, from: json).rules
+    }
+
+    /// Matching rules, most specific first: by SHA-256, then by name and
+    /// version, then by name alone. Every condition of a rule must hold.
+    public func rules(for program: ProgramIdentity) -> [CompatRule] {
+        rules.filter { matches($0.match, program) }.sorted { specificity($0.match) > specificity($1.match) }
+    }
+
+    func specificity(_ m: CompatRule.Match) -> Int {
+        if m.sha256 != nil { return 3 }
+        if m.versionBelow != nil || m.versionFrom != nil { return 2 }
+        return 1
+    }
+
+    func matches(_ m: CompatRule.Match, _ p: ProgramIdentity) -> Bool {
+        if let v = m.fileName, v.caseInsensitiveCompare(p.fileName) != .orderedSame { return false }
+        if let v = m.productName, v.caseInsensitiveCompare(p.productName ?? "") != .orderedSame { return false }
+        if let v = m.companyName, v.caseInsensitiveCompare(p.companyName ?? "") != .orderedSame { return false }
+        if let v = m.sha256, v.lowercased() != p.sha256?.lowercased() { return false }
+        if let v = m.versionBelow {
+            guard let version = p.version, Self.compare(version, v) == .orderedAscending else { return false }
+        }
+        if let v = m.versionFrom {
+            guard let version = p.version, Self.compare(version, v) != .orderedAscending else { return false }
+        }
+        if let v = m.siblingFile {
+            guard let folder = p.folder,
+                  FileManager.default.fileExists(atPath: folder.appendingPathComponent(v).path) else { return false }
+        }
+        // A rule must say something about the program, not only about its folder.
+        return m.fileName != nil || m.productName != nil || m.companyName != nil || m.sha256 != nil || m.siblingFile != nil
+    }
+
+    /// Dotted version numbers compared part by part, missing parts as 0.
+    static func compare(_ a: String, _ b: String) -> ComparisonResult {
+        func parts(_ s: String) -> [Int] {
+            s.split(whereSeparator: { !$0.isNumber }).map { Int($0) ?? 0 }
+        }
+        let x = parts(a), y = parts(b)
+        for i in 0..<max(x.count, y.count) {
+            let l = i < x.count ? x[i] : 0, r = i < y.count ? y[i] : 0
+            if l != r { return l < r ? .orderedAscending : .orderedDescending }
+        }
+        return .orderedSame
+    }
+}

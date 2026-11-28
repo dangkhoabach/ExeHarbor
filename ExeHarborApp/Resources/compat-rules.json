@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "keepassxc-winscard",
+      "match": {
+        "fileName": "KeePassXC.exe"
+      },
+      "verdict": "broken",
+      "note": "KeePassXC needs WinSCard.dll (smart cards), which the engine does not ship; it quits at start.",
+      "verified": {
+        "engine": "mach9-0.4.0",
+        "macOS": "27.3",
+        "date": "2026-11-28"
+      }
+    },
+    {
+      "id": "obsidian-blank-window",
+      "match": {
+        "fileName": "Obsidian.exe"
+      },
+      "verdict": "broken",
+      "note": "Obsidian opens an empty white window, also with --no-sandbox and --disable-gpu.",
+      "verified": {
+        "engine": "mach9-0.4.0",
+        "macOS": "27.3",
+        "date": "2026-11-28"
+      }
+    },
+    {
+      "id": "yaak-webview2",
+      "match": {
+        "fileName": "yaak-app-client.exe"
+      },
+      "verdict": "broken",
+      "note": "Yaak draws with WebView2 and shows no window.",
+      "verified": {
+        "engine": "mach9-0.4.0",
+        "macOS": "27.3",
+        "date": "2026-11-28"
+      }
+    },
+    {
+      "id": "audacity4-first-start",
+      "match": {
+        "fileName": "Audacity4.exe"
+      },
+      "verdict": "issues",
+      "note": "Audacity 4 takes over 90 seconds to show its window the first time; it then works.",
+      "verified": {
+        "engine": "mach9-0.4.0",
+        "macOS": "27.3",
+        "date": "2026-11-28"
+      }
+    },
+    {
+      "id": "notepadpp-menu-bar",
+      "match": {
+        "fileName": "notepad++.exe"
+      },
+      "verdict": "issues",
+      "note": "Notepad++ works; its menu bar wraps onto several lines and three symbols on the right show as boxes.",
+      "verified": {
+        "engine": "mach9-0.4.0",
+        "macOS": "27.3",
+        "date": "2026-11-28"
+      }
+    },
+    {
+      "id": "steam-dock-name",
+      "match": {
+        "fileName": "steam.exe"
+      },
+      "verdict": "issues",
+      "note": "Steam works up to signing in. After it updates itself, its window shows as \"Mach9\" in the Dock.",
+      "verified": {
+        "engine": "mach9-0.4.0",
+        "macOS": "27.3",
+        "date": "2026-11-28"
+      }
+    },
+    {
+      "id": "gravitymark-d3d12",
+      "match": {
+        "fileName": "GravityMark.exe"
+      },
+      "verdict": "issues",
+      "note": "GravityMark's Direct3D 12 mode cannot create its device (\"can't create 0 adapter\"). Its Direct3D 11 mode works (about 79% of the Mac build).",
+      "verified": {
+        "engine": "mach9-0.4.0",
+        "macOS": "27.3",
+        "date": "2026-11-28"
+      }
+    },
+    {
+      "id": "easy-anti-cheat",
+      "match": {
+        "siblingFile": "EasyAntiCheat"
+      },
+      "verdict": "broken",
+      "note": "Easy Anti-Cheat needs a Windows kernel driver, which cannot run on macOS."
+    },
+    {
+      "id": "battleye",
+      "match": {
+        "siblingFile": "BattlEye"
+      },
+      "verdict": "broken",
+      "note": "BattlEye needs a Windows kernel driver, which cannot run on macOS."
+    }
+  ]
+}

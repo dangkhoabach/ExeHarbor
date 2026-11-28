@@ -1,0 +1,205 @@
+import Foundation
+import Testing
+@testable import ExeHarborCore
+
+@Suite("Compatibility rules")
+struct CompatTests {
+    let json = """
+    {"version": 1, "rules": [
+      {"id": "old", "match": {"fileName": "tool.exe", "versionBelow": "3.0"}, "verdict": "works",
+       "set": {"graphics": "wined3d"}, "note": "Old releases draw wrong with Metal",
+       "verified": {"engine": "mach9-0.4.0", "macOS": "27.3", "date": "2026-11-28"}},
+      {"id": "any", "match": {"fileName": "tool.exe"}, "verdict": "issues", "set": {"msync": false}, "note": "General"},
+      {"id": "hash", "match": {"sha256": "ABC"}, "verdict": "broken", "note": "This exact build crashes"},
+      {"id": "folder-only", "match": {}, "verdict": "broken", "note": "matches nothing"}
+    ]}
+    """
+
+    @Test func decodesAndOrdersBySpecificity() throws {
+        let db = try CompatDatabase(json: Data(json.utf8))
+        #expect(db.rules.count == 4)
+        let old = db.rules(for: ProgramIdentity(fileName: "TOOL.EXE", version: "2.9.1"))
+        #expect(old.map(\.id) == ["old", "any"])
+        let new = db.rules(for: ProgramIdentity(fileName: "tool.exe", version: "3.0"))
+        #expect(new.map(\.id) == ["any"])
+        let hashed = db.rules(for: ProgramIdentity(fileName: "x.exe", sha256: "abc"))
+        #expect(hashed.map(\.id) == ["hash"])
+        #expect(db.rules(for: ProgramIdentity(fileName: "other.exe")).isEmpty)
+    }
+
+    @Test func comparesDottedVersions() {
+        #expect(CompatDatabase.compare("1.10", "1.9") == .orderedDescending)
+        #expect(CompatDatabase.compare("2.0", "2") == .orderedSame)
+        #expect(CompatDatabase.compare("8.9.9.1", "8.10") == .orderedAscending)
+    }
+
+    @Test func theShippedRulesDecode() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("ExeHarborApp/Resources/compat-rules.json")
+        let db = try CompatDatabase(json: Data(contentsOf: url))
+        #expect(!db.rules.isEmpty)
+        #expect(db.rules.allSatisfy { $0.verified != nil || $0.verdict == .broken })
+    }
+}
+
+@Suite("Launch plans")
+struct LaunchPlanTests {
+    let exe = URL(fileURLWithPath: "/Apps/Game/game.exe")
+    let facts = ProgramFacts(name: "Game", isGUI: true, graphics: [.direct3D11], installer: nil, risks: [])
+
+    func rule(_ settings: CompatRule.Settings) -> CompatRule {
+        CompatRule(id: "r", match: .init(fileName: "game.exe"), verdict: .issues, set: settings, note: "n", verified: nil)
+    }
+
+    @Test func defaultsComeFromTheMeasurements() {
+        let plan = LaunchPlanner.plan(for: exe, facts: facts, rules: [])
+        #expect(plan.graphics == .automatic)
+        #expect(plan.msync)
+        #expect(plan.cpuCount == nil)
+        #expect(plan.workingDirectory.path == "/Apps/Game")
+        #expect(plan.reasons.contains { $0.setting == "graphics.detected" && $0.source == .inspection })
+    }
+
+    @Test func userBeatsRuleBeatsDefault() {
+        let withRule = LaunchPlanner.plan(for: exe, facts: facts, rules: [rule(.init(graphics: .wined3d, cpuCount: 4))])
+        #expect(withRule.graphics == .wined3d)
+        #expect(withRule.cpuCount == 4)
+        #expect(withRule.reasons.contains { $0.setting == "graphics" && $0.source == .rule })
+        let user = LaunchPlanner.plan(for: exe, facts: facts, rules: [rule(.init(graphics: .wined3d))],
+                                      overrides: UserOverrides(graphics: .automatic, msync: false))
+        #expect(user.graphics == .automatic)
+        #expect(!user.msync)
+        #expect(user.reasons.contains { $0.setting == "graphics" && $0.source == .user })
+    }
+
+}
+
+@Suite("Mach9 adapter")
+struct AdapterTests {
+    let adapter = Mach9Adapter(layout: EngineLayout(root: URL(fileURLWithPath: "/E")))
+    let prefix = URL(fileURLWithPath: "/P")
+
+    func plan(_ path: String, graphics: GraphicsBackend = .automatic, msync: Bool = true, cpu: Int? = nil, hud: Bool = false) -> LaunchPlan {
+        let url = URL(fileURLWithPath: path)
+        return LaunchPlan(executable: url, arguments: ["-x"], workingDirectory: url.deletingLastPathComponent(),
+                          graphics: graphics, msync: msync, cpuCount: cpu, metalHUD: hud, reasons: [])
+    }
+
+    @Test func environmentOfAPlainLaunch() {
+        let command = adapter.command(for: plan("/P/drive_c/App/app.exe"), prefix: prefix)
+        #expect(command.environment["WINEPREFIX"] == "/P")
+        #expect(command.environment["WINEDEBUG"] == "-all")
+        #expect(command.environment["WINEMSYNC"] == "1")
+        #expect(command.environment["WINENCPU"] == nil)
+        #expect(command.environment["WINE_COMPATDB"] == nil)
+        #expect(command.environment["WINEDLLOVERRIDES"]?.contains("winemenubuilder.exe=d") == true)
+        #expect(command.arguments == ["Z:\\P\\drive_c\\App\\app.exe", "-x"])
+    }
+
+    @Test func settingsBecomeVariables() {
+        let command = adapter.command(for: plan("/Games/g.exe", graphics: .wined3d, msync: false, cpu: 4, hud: true), prefix: prefix)
+        #expect(command.environment["WINEMSYNC"] == "0")
+        #expect(command.environment["WINENCPU"] == "4")
+        #expect(command.environment["MTL_HUD_ENABLED"] == "1")
+        #expect(command.environment["WINE_COMPATDB"] == "exe=g.exe;d3d9=wined3d;dxgi=wined3d")
+    }
+
+    @Test func packagesGoThroughMsiexec() {
+        let command = adapter.command(for: plan("/Downloads/tool.msi"), prefix: prefix)
+        #expect(command.arguments == ["msiexec", "/i", "Z:\\Downloads\\tool.msi", "-x"])
+    }
+
+    @Test func pathsBothWays() {
+        #expect(Mach9Adapter.windowsPath(URL(fileURLWithPath: "/P/drive_c/A b/x.exe"), prefix: prefix) == "C:\\A b\\x.exe")
+        #expect(Mach9Adapter.windowsPath(URL(fileURLWithPath: "/Users/me/x.exe")) == "Z:\\Users\\me\\x.exe")
+        #expect(Mach9Adapter.macPath("C:\\Program Files\\X\\x.exe", prefix: prefix)?.path == "/P/drive_c/Program Files/X/x.exe")
+        #expect(Mach9Adapter.macPath("Z:\\Users\\me\\x.exe", prefix: prefix)?.path == "/Users/me/x.exe")
+        #expect(Mach9Adapter.macPath("relative.exe", prefix: prefix) == nil)
+    }
+
+    @Test func launchConfigIsOneSettingPerLine() {
+        var command = adapter.command(for: plan("/A/app.exe"), prefix: prefix)
+        command.arguments.append("two\nlines")
+        let text = LaunchConfig.text(command, log: URL(fileURLWithPath: "/L/app.log"))
+        let lines = text.split(separator: "\n").map(String.init)
+        #expect(lines.contains("env WINEPREFIX=/P"))
+        #expect(lines.contains("cwd /A"))
+        #expect(lines.contains("log /L/app.log"))
+        #expect(lines.suffix(3) == ["arg Z:\\A\\app.exe", "arg -x", "arg two lines"])
+        // Variables are sorted, so the file only changes when a setting does.
+        let envLines = lines.filter { $0.hasPrefix("env ") }
+        #expect(envLines == envLines.sorted())
+    }
+}
+
+@Suite("Benchmark")
+struct BenchTests {
+    @Test func readsTheTotalRatingWhateverTheLineEndings() {
+        let mac = "Avr:  642  100   7980  5126\nTot:  737  100   8245  6082\n"
+        #expect(BenchRunner.rating(mac) == 6082)
+        let windows = "Avr:  642  100   7980  5126\r\nTot:  737  100   8245  6082\r\n"
+        #expect(BenchRunner.rating(windows) == 6082)
+        #expect(BenchRunner.rating("no total here") == nil)
+    }
+}
+
+@Suite("Logs")
+struct LogTests {
+    @Test func explainsKnownFailures() {
+        let log = """
+        0024:err:module:import_dll Library WinSCard.dll (which is needed by L"C:\\\\Program Files\\\\KeePassXC\\\\KeePassXC.exe") not found
+        0024:err:module:import_dll Library MSVCP140.dll (which is needed by L"C:\\\\x.exe") not found
+        0264:fixme:powershell:wmain stub.
+        0100:err:mscoree:CLRRuntimeInfo_GetRuntimeHost Wine Mono is not installed
+        wine: Unhandled page fault on read access to 0000000000000000 at address 0000000140001000
+        """
+        let findings = LogExplainer.findings(in: log)
+        #expect(findings.contains(.missingDLL("winscard.dll")))
+        #expect(findings.contains(.missingDLL("msvcp140.dll")))
+        #expect(findings.contains(.usesPowerShell))
+        #expect(findings.contains(.needsWineMono))
+        #expect(findings.contains { if case .crashed = $0 { true } else { false } })
+        #expect(LogFinding.missingDLL("msvcp140.dll").fix == .vcRedist)
+        #expect(LogFinding.needsWineMono.fix == .wineMono)
+        #expect(LogFinding.missingDLL("winscard.dll").fix == nil)
+    }
+
+    @Test func readsTheGraphicsTheEngineChose() {
+        let log = """
+        compatdb: game.exe [x86_64 (arm64ec)]
+        compatdb:   dxgi = dxmt (from /E/lib/wine/dxgi/dxmt), built-in
+        compatdb:   d3d9 = mtld3d (from /E/lib/wine/d3d9/mtld3d), built-in
+        """
+        #expect(LogExplainer.appliedGraphics(in: log) == ["dxgi": "dxmt", "d3d9": "mtld3d"])
+    }
+
+    @Test func reportHidesTheUser() {
+        let report = DiagnosticReport.make(appVersion: "1.0.0", engine: .mach9, plan: nil,
+                                           log: "C:\\users\\alice\\AppData x /Users/alice/Library/y", home: "/Users/alice")
+        #expect(!report.contains("alice"))
+        #expect(report.contains("~/Library/y"))
+        #expect(report.contains("Engine: mach9 0.4.0"))
+    }
+}
+
+@Suite("Shader cache")
+struct ShaderCacheTests {
+    @Test func measuresAndClearsOnlyItsFolders() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("shaders-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let cache = ShaderCache(root: root)
+        let folders = cache.folders(executableName: "game.exe", bundleID: "com.example.game")
+        #expect(folders.map(\.lastPathComponent) == ["game.exe", "com.example.game"])
+        let other = root.appendingPathComponent("dxmt/other.exe")
+        for folder in folders + [other] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(count: 10_000).write(to: folder.appendingPathComponent("shaders.db"))
+        }
+        #expect(cache.size(of: folders) >= 20_000)
+        cache.clear(folders)
+        #expect(cache.size(of: folders) == 0)
+        #expect(FileManager.default.fileExists(atPath: other.path))
+        // A name that would leave the cache keeps only the bundle folder.
+        #expect(cache.folders(executableName: "..", bundleID: "b").map(\.lastPathComponent) == ["b"])
+    }
+}

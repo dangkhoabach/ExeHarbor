@@ -1,0 +1,224 @@
+import Foundation
+import Testing
+@testable import ExeHarborCore
+
+@Suite("Shortcuts")
+struct ShortcutTests {
+    /// A minimal Unicode .lnk with a LinkInfo local path and arguments.
+    static func link(target: String, arguments: String) -> Data {
+        func u32(_ v: Int) -> [UInt8] { withUnsafeBytes(of: UInt32(v).littleEndian, Array.init) }
+        func u16(_ v: Int) -> [UInt8] { withUnsafeBytes(of: UInt16(v).littleEndian, Array.init) }
+        var data = [UInt8](repeating: 0, count: 76)
+        data.replaceSubrange(0..<4, with: u32(0x4C))
+        data.replaceSubrange(0x14..<0x18, with: u32(0x2 | 0x20 | 0x80))   // LinkInfo, arguments, Unicode
+        let base = Array(target.utf8) + [0]
+        var info = [UInt8]()
+        info += u32(0)                 // size, set below
+        info += u32(0x1C)              // header size: ANSI paths only
+        info += u32(0x1)               // VolumeIDAndLocalBasePath
+        info += u32(0x1C)              // VolumeIDOffset
+        info += u32(0x1C + 16)         // LocalBasePathOffset
+        info += u32(0)                 // CommonNetworkRelativeLinkOffset
+        info += u32(0x1C + 16 + base.count)  // CommonPathSuffixOffset
+        info += [UInt8](repeating: 0, count: 16)   // VolumeID
+        info += base
+        info += [0]                    // empty suffix
+        info.replaceSubrange(0..<4, with: u32(info.count))
+        data += info
+        let args = Array(arguments.utf16)
+        data += u16(args.count) + args.flatMap { withUnsafeBytes(of: $0.littleEndian, Array.init) }
+        return Data(data)
+    }
+
+    @Test func readsTargetAndArguments() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("eh-\(UUID().uuidString).lnk")
+        try Self.link(target: "C:\\Program Files\\Tool\\tool.exe", arguments: "--fast").write(to: url)
+        let link = try #require(WindowsShortcut(url: url))
+        #expect(link.target == "C:\\Program Files\\Tool\\tool.exe")
+        #expect(link.arguments == "--fast")
+        #expect(WindowsShortcut(url: URL(fileURLWithPath: "/nonexistent.lnk")) == nil)
+    }
+
+    @Test func scannerKeepsProgramsAndSkipsUninstallers() throws {
+        let prefix = FileManager.default.temporaryDirectory.appendingPathComponent("eh-\(UUID().uuidString)")
+        let menu = prefix.appendingPathComponent("drive_c/ProgramData/Microsoft/Windows/Start Menu/Programs/Tool")
+        let program = prefix.appendingPathComponent("drive_c/Tool")
+        try FileManager.default.createDirectory(at: menu, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: program, withIntermediateDirectories: true)
+        try Data().write(to: program.appendingPathComponent("tool.exe"))
+        try Data().write(to: program.appendingPathComponent("uninst.exe"))
+        try Self.link(target: "C:\\Tool\\tool.exe", arguments: "").write(to: menu.appendingPathComponent("Tool.lnk"))
+        try Self.link(target: "C:\\Tool\\uninst.exe", arguments: "").write(to: menu.appendingPathComponent("Uninstall Tool.lnk"))
+        try Self.link(target: "C:\\Tool\\tool.exe", arguments: "").write(to: menu.appendingPathComponent("Tool (copy).lnk"))
+        try Self.link(target: "C:\\Tool\\readme.txt", arguments: "").write(to: menu.appendingPathComponent("Readme.lnk"))
+        let found = InstalledProgramScanner.scan(prefix: prefix)
+        #expect(found.count == 1)
+        #expect(found.first?.executable.lastPathComponent == "tool.exe")
+    }
+
+    @Test func oneShortcutPerProgramPreferringTheOneWithoutArguments() throws {
+        let prefix = FileManager.default.temporaryDirectory.appendingPathComponent("eh-\(UUID().uuidString)")
+        let menu = prefix.appendingPathComponent("drive_c/ProgramData/Microsoft/Windows/Start Menu/Programs/VideoLAN")
+        try FileManager.default.createDirectory(at: menu, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: prefix.appendingPathComponent("drive_c/VLC"), withIntermediateDirectories: true)
+        try Data().write(to: prefix.appendingPathComponent("drive_c/VLC/vlc.exe"))
+        try Self.link(target: "C:\\VLC\\vlc.exe", arguments: "--reset-config vlc://quit").write(to: menu.appendingPathComponent("VLC media player - reset preferences.lnk"))
+        try Self.link(target: "C:\\VLC\\vlc.exe", arguments: " ").write(to: menu.appendingPathComponent("VLC media player.lnk"))
+        try Self.link(target: "C:\\VLC\\vlc.exe", arguments: "-Iskins").write(to: menu.appendingPathComponent("VLC media player skinned.lnk"))
+        let found = InstalledProgramScanner.scan(prefix: prefix)
+        #expect(found.map(\.name) == ["VLC media player"])
+        #expect(found.first?.arguments == nil)
+    }
+
+    @Test func buildsAShortcutApp() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("eh-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let launcher = folder.appendingPathComponent("launcher-stub")
+        try Data("#!/bin/sh\n".utf8).write(to: launcher)
+        let id = UUID()
+        let pe = try PEFile(source: DataSource(PEBuilder(iconPNG: PEBuilder.redPNG()).build()))
+        let app = try ShortcutAppBuilder.build(
+            .init(programID: id, name: "Tool: Pro", iconICO: pe.iconData(), isGame: true, launchConfig: "arg C:\\x.exe\n"),
+            launcher: launcher, loader: URL(fileURLWithPath: "/E/loader"), folder: folder)
+        #expect(app.lastPathComponent == "Tool- Pro.app")
+        let info = try #require(NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist")))
+        #expect(info["CFBundleIdentifier"] as? String == ShortcutAppBuilder.bundleID(for: id))
+        #expect(info["CFBundleExecutable"] as? String == "launcher")
+        #expect(info["LSSupportsGameMode"] as? Bool == true)
+        #expect(info["LSAppNapIsDisabled"] as? Bool == true)
+        #expect(info["CFBundleIconFile"] as? String == "AppIcon")
+        #expect(FileManager.default.fileExists(atPath: app.appendingPathComponent("Contents/Resources/AppIcon.icns").path))
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: app.appendingPathComponent("Contents/MacOS/loader").path) == "/E/loader")
+        #expect(ShortcutAppBuilder.ownerID(of: app) == id)
+        // Built again for the same program: same place. Another program with the same name: its own place.
+        let again = try ShortcutAppBuilder.build(.init(programID: id, name: "Tool: Pro", iconICO: nil, isGame: false, launchConfig: ""),
+                                                 launcher: launcher, loader: URL(fileURLWithPath: "/E/loader"), folder: folder)
+        #expect(again == app)
+        let other = try ShortcutAppBuilder.build(.init(programID: UUID(), name: "Tool: Pro", iconICO: nil, isGame: false, launchConfig: ""),
+                                                 launcher: launcher, loader: URL(fileURLWithPath: "/E/loader"), folder: folder)
+        #expect(other != app)
+    }
+}
+
+@Suite("Storage")
+struct StorageTests {
+    @Test func databaseRoundTripAndCascade() throws {
+        let db = try AppDatabase()
+        let env = EnvironmentRecord(name: "Default", engine: "mach9-0.4.0", isDefault: true)
+        try db.save(env)
+        var program = ProgramRecord(environmentID: env.id, name: "Tool", executablePath: "/x/tool.exe",
+                                    graphics: "direct3D11,openGL", overrides: UserOverrides(graphics: .wined3d))
+        try db.save(program)
+        #expect(try db.programs().first?.overrides.graphics == .wined3d)
+        #expect(try db.programs().first?.graphicsAPIs == [.direct3D11, .openGL])
+        var launch = try db.insert(LaunchRecord(programID: program.id))
+        #expect(launch.id != nil)
+        launch.firstWindowMs = 950
+        try db.update(launch)
+        #expect(try db.launches(of: program.id).first?.firstWindowMs == 950)
+        #expect(try db.program(program.id)?.lastLaunchedAt != nil)
+        program.name = "Tool 2"
+        try db.save(program)
+        #expect(try db.programs().map(\.name) == ["Tool 2"])
+        try db.deleteEnvironment(env.id)
+        #expect(try db.programs().isEmpty)
+        #expect(try db.launches(of: program.id).isEmpty)
+    }
+
+    @Test func onlyOneDefaultEnvironment() throws {
+        let db = try AppDatabase()
+        try db.save(EnvironmentRecord(name: "A", engine: "e", isDefault: true))
+        try db.save(EnvironmentRecord(name: "B", engine: "e", isDefault: true))
+        #expect(try db.environments().filter(\.isDefault).map(\.name) == ["B"])
+    }
+
+    @Test func cloneCopiesAFolder() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("eh-\(UUID().uuidString)")
+        let source = base.appendingPathComponent("a")
+        try FileManager.default.createDirectory(at: source.appendingPathComponent("drive_c"), withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: source.appendingPathComponent("system.reg"))
+        try EnvironmentStore.clone(source, to: base.appendingPathComponent("b"))
+        #expect(try String(contentsOf: base.appendingPathComponent("b/system.reg"), encoding: .utf8) == "x")
+    }
+
+    @Test func userFoldersLinkAndUnlink() throws {
+        let fm = FileManager.default
+        let prefix = fm.temporaryDirectory.appendingPathComponent("eh-\(UUID().uuidString)")
+        let user = prefix.appendingPathComponent("drive_c/users/someone")
+        try fm.createDirectory(at: user.appendingPathComponent("Documents"), withIntermediateDirectories: true)
+        // Wine links the Desktop too; it is taken back into the environment.
+        try fm.createSymbolicLink(at: user.appendingPathComponent("Desktop"), withDestinationURL: fm.homeDirectoryForCurrentUser.appendingPathComponent("Desktop"))
+        try UserFolders.set(shared: true, in: prefix)
+        let target = try fm.destinationOfSymbolicLink(atPath: user.appendingPathComponent("Documents").path)
+        #expect(target.hasSuffix("/Documents"))
+        #expect((try? fm.destinationOfSymbolicLink(atPath: user.appendingPathComponent("Desktop").path)) == nil)
+        try UserFolders.set(shared: false, in: prefix)
+        #expect((try? fm.destinationOfSymbolicLink(atPath: user.appendingPathComponent("Documents").path)) == nil)
+        // A folder holding files is never replaced by a link.
+        try Data().write(to: user.appendingPathComponent("Documents/saved.txt"))
+        try UserFolders.set(shared: true, in: prefix)
+        #expect(fm.fileExists(atPath: user.appendingPathComponent("Documents/saved.txt").path))
+    }
+
+    @Test func sha256OfAKnownString() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("eh-\(UUID().uuidString)")
+        try Data("abc".utf8).write(to: url)
+        #expect(try Downloader.sha256Hex(of: url) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    }
+
+    @Test func noServerForAFolderThatNeverRan() {
+        let keeper = ServerKeeper(layout: EngineLayout(root: URL(fileURLWithPath: "/E")))
+        #expect(!keeper.isRunning(prefix: FileManager.default.temporaryDirectory))
+    }
+
+    @Test func dotNetRuntimeFromRuntimeConfig() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("eh-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let exe = folder.appendingPathComponent("app.exe")
+        try Data().write(to: exe)
+        try Data(#"{"runtimeOptions":{"framework":{"name":"Microsoft.WindowsDesktop.App","version":"8.0.0"}}}"#.utf8)
+            .write(to: folder.appendingPathComponent("app.runtimeconfig.json"))
+        #expect(Component.dotNetRuntime(for: exe) == .dotNetDesktop8)
+    }
+
+    /// A real download reports its progress as it goes (the async URLSession
+    /// API never did), then checks the pinned SHA-256.
+    @Test(.enabled(if: Lab.isPresent)) func downloadReportsProgress() async throws {
+        final class Box: @unchecked Sendable { var values: [Double] = []; let lock = NSLock() }
+        let box = Box()
+        let file = try await Downloader.fetch(BenchRunner.windowsX64.url, sha256: BenchRunner.windowsX64.sha256) { value in
+            box.lock.withLock { box.values.append(value) }
+        }
+        defer { try? FileManager.default.removeItem(at: file) }
+        let values = box.lock.withLock { box.values }
+        #expect(values.count > 2)
+        #expect(values.last == 1)
+        #expect(values == values.sorted())
+        await #expect(throws: Downloader.Failure.self) {
+            _ = try await Downloader.fetch(BenchRunner.windowsX64.url, sha256: String(repeating: "0", count: 64)) { _ in }
+        }
+    }
+
+    /// The pinned engine still matches the copy kept in the maintainer's test folder.
+    @Test(.enabled(if: Lab.isPresent)) func pinnedEngineMatchesTheLabDownload() throws {
+        let file = Lab.file("downloads/engine/wine-v0.4.0-macos-arm64.tar.xz")
+        #expect(try Downloader.sha256Hex(of: file) == EngineDescriptor.mach9.sha256)
+        try EngineInstaller.verifySignature(of: EngineLayout(root: Lab.file("engine/v0.4.0/wine")).loaderApp, teamID: "WLKUUJD25W")
+        #expect(throws: (any Error).self) {
+            try EngineInstaller.verifySignature(of: EngineLayout(root: Lab.file("engine/v0.4.0/wine")).loaderApp, teamID: "AAAAAAAAAA")
+        }
+    }
+}
+
+@Suite("Engine space")
+struct EngineSpaceTests {
+    @Test func refusesADiskTooFullForTheFirstRun() throws {
+        let folder = FileManager.default.temporaryDirectory
+        #expect(throws: EngineInstaller.Failure.self) {
+            try EngineInstaller.checkSpace(for: .current, at: folder, available: 1_000_000_000)
+        }
+        try EngineInstaller.checkSpace(for: .current, at: folder, available: 10_000_000_000)
+        // The real volume of this Mac answers too.
+        try EngineInstaller.checkSpace(for: .current, at: folder)
+    }
+}

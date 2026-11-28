@@ -1,0 +1,7 @@
+// Copy to Local.xcconfig (gitignored). One of:
+//   CODE_SIGN_IDENTITY = -                          // ad-hoc: enough to build and run; ExeHarbor asks
+//                                                   // for no permission a new signature would lose
+//   CODE_SIGN_IDENTITY = Apple Development: Your Name (CERTID)
+//   DEVELOPMENT_TEAM = TEAMID                       // a free Personal Team is enough; releases are
+//                                                   // signed this way (scripts/release.sh checks it)
+CODE_SIGN_IDENTITY = -

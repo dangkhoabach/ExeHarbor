@@ -1,0 +1,1626 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ closed right after it started, without showing a window. Open it in Programs and choose Run with Diagnostics to see why." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ đóng ngay sau khi mở mà không hiện cửa sổ nào. Mở nó trong mục Chương trình và chọn Chạy kèm chẩn đoán để xem lý do."
+          }
+        }
+      }
+    },
+    "%@ is missing." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thiếu %@."
+          }
+        }
+      }
+    },
+    "%@ is no longer at %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ không còn ở %2$@."
+          }
+        }
+      }
+    },
+    "%@ s to the first window" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ giây tới cửa sổ đầu tiên"
+          }
+        }
+      }
+    },
+    "%@ Setup" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài đặt %@"
+          }
+        }
+      }
+    },
+    "1 minute" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 phút"
+          }
+        }
+      }
+    },
+    "30 seconds" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 giây"
+          }
+        }
+      }
+    },
+    "5 minutes" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 phút"
+          }
+        }
+      }
+    },
+    "7-Zip's own benchmark, run as the Mac build, as a Windows ARM64 program (no translation) and as a Windows x64 program (translated by FEX). It shows what translation costs on this Mac. The first run downloads 7-Zip from its project (about 4 MB)." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bài đo có sẵn của 7-Zip, chạy bằng bản cho Mac, bằng bản Windows ARM64 (không phải dịch mã) và bằng bản Windows x64 (FEX dịch mã). Nó cho thấy việc dịch mã tốn bao nhiêu trên chính máy Mac này. Lần chạy đầu tải 7-Zip từ dự án của nó (khoảng 4 MB)."
+          }
+        }
+      }
+    },
+    "A program starts about twice as fast while its environment is still up." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chương trình khởi động nhanh hơn khoảng hai lần khi môi trường của nó vẫn đang chạy."
+          }
+        }
+      }
+    },
+    "A Windows program runs with your user's rights on this Mac. Run only programs you trust." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chương trình Windows chạy với quyền của tài khoản bạn trên máy Mac này. Chỉ chạy chương trình bạn tin tưởng."
+          }
+        }
+      }
+    },
+    "About ExeHarbor" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giới thiệu ExeHarbor"
+          }
+        }
+      }
+    },
+    "All" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tất cả"
+          }
+        }
+      }
+    },
+    "An environment stays up for a while after its last program quits, so the next start is faster (Settings)." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Môi trường vẫn chạy thêm một lúc sau khi chương trình cuối cùng thoát, để lần mở sau nhanh hơn (Cài đặt)."
+          }
+        }
+      }
+    },
+    "Appearance" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giao diện"
+          }
+        }
+      }
+    },
+    "Arguments" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tham số"
+          }
+        }
+      }
+    },
+    "Automatic (Metal)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tự động (Metal)"
+          }
+        }
+      }
+    },
+    "Benchmark" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đo hiệu năng"
+          }
+        }
+      }
+    },
+    "Built for" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dành cho"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huỷ"
+          }
+        }
+      }
+    },
+    "Changing a setting stops what runs in this environment." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đổi một thiết lập sẽ dừng những gì đang chạy trong môi trường này."
+          }
+        }
+      }
+    },
+    "Check for updates automatically" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tự động kiểm tra cập nhật"
+          }
+        }
+      }
+    },
+    "Check for Updates…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiểm tra cập nhật…"
+          }
+        }
+      }
+    },
+    "Check Signature" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiểm tra chữ ký"
+          }
+        }
+      }
+    },
+    "Checking the download…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang kiểm tra tệp tải về…"
+          }
+        }
+      }
+    },
+    "Checking the signature…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang kiểm tra chữ ký…"
+          }
+        }
+      }
+    },
+    "Choose a Windows program or installer" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn một chương trình hoặc trình cài đặt Windows"
+          }
+        }
+      }
+    },
+    "Clear" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xoá"
+          }
+        }
+      }
+    },
+    "Close other apps and keep the Mac on power for steady numbers. It takes about two minutes." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đóng các app khác và cắm sạc để số đo ổn định. Mất khoảng hai phút."
+          }
+        }
+      }
+    },
+    "Compiled shaders" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shader đã biên dịch"
+          }
+        }
+      }
+    },
+    "Console program" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chương trình dòng lệnh"
+          }
+        }
+      }
+    },
+    "Copy Report" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chép báo cáo"
+          }
+        }
+      }
+    },
+    "Create" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tạo"
+          }
+        }
+      }
+    },
+    "Dark" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tối"
+          }
+        }
+      }
+    },
+    "Default" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mặc định"
+          }
+        }
+      }
+    },
+    "Delete %@ and Its Programs" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xoá %@ và các chương trình trong đó"
+          }
+        }
+      }
+    },
+    "Delete this environment?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xoá môi trường này?"
+          }
+        }
+      }
+    },
+    "Delete…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xoá…"
+          }
+        }
+      }
+    },
+    "Detected graphics" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đồ họa phát hiện được"
+          }
+        }
+      }
+    },
+    "Direct3D" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direct3D"
+          }
+        }
+      }
+    },
+    "Done." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xong."
+          }
+        }
+      }
+    },
+    "Download" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp tải"
+          }
+        }
+      }
+    },
+    "Download the Engine" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tải engine"
+          }
+        }
+      }
+    },
+    "Downloading the engine…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang tải engine…"
+          }
+        }
+      }
+    },
+    "Drop a Windows program or installer here, open one from Finder, or choose File › Open Windows Program…." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thả một chương trình hoặc trình cài đặt Windows vào đây, mở từ Finder, hoặc chọn Tệp › Mở chương trình Windows…."
+          }
+        }
+      }
+    },
+    "Engine" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engine"
+          }
+        }
+      }
+    },
+    "Environment: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Môi trường: %@"
+          }
+        }
+      }
+    },
+    "Environments" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Môi trường"
+          }
+        }
+      }
+    },
+    "Every environment is a separate Windows. A new one takes under a second and almost no disk: it shares the template's files until it changes them." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mỗi môi trường là một Windows riêng. Tạo mới mất chưa tới một giây và gần như không tốn đĩa: nó dùng chung tệp với bản mẫu cho tới khi thay đổi chúng."
+          }
+        }
+      }
+    },
+    "Everything installed in it and its files on drive C: are removed. Files the programs saved in your Mac folders stay." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mọi thứ cài trong đó và các tệp trên ổ C: của nó sẽ bị xoá. Tệp mà chương trình đã lưu vào thư mục Mac của bạn vẫn giữ nguyên."
+          }
+        }
+      }
+    },
+    "ExeHarbor adds it to your programs and runs it in the Default environment." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ExeHarbor thêm nó vào danh sách chương trình và chạy trong môi trường Mặc định."
+          }
+        }
+      }
+    },
+    "ExeHarbor installs it into an environment of its own and adds what it installs to your programs." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ExeHarbor cài nó vào một môi trường riêng và thêm những gì nó cài vào danh sách chương trình."
+          }
+        }
+      }
+    },
+    "ExeHarbor runs Windows programs with an engine built for Apple silicon: Wine with FEX, no Rosetta. It is downloaded once from its own project and checked before it is used." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ExeHarbor chạy chương trình Windows bằng một engine dựng cho Apple silicon: Wine cùng FEX, không cần Rosetta. Engine được tải một lần từ dự án của nó và được kiểm tra trước khi dùng."
+          }
+        }
+      }
+    },
+    "Fast synchronization (msync)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đồng bộ nhanh (msync)"
+          }
+        }
+      }
+    },
+    "Folder" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thư mục"
+          }
+        }
+      }
+    },
+    "General" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chung"
+          }
+        }
+      }
+    },
+    "Graphics" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đồ họa"
+          }
+        }
+      }
+    },
+    "History" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lịch sử"
+          }
+        }
+      }
+    },
+    "Install" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài đặt"
+          }
+        }
+      }
+    },
+    "Install %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài %@"
+          }
+        }
+      }
+    },
+    "Install Component" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài thành phần"
+          }
+        }
+      }
+    },
+    "Installer" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trình cài đặt"
+          }
+        }
+      }
+    },
+    "Installing %@…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang cài %@…"
+          }
+        }
+      }
+    },
+    "Installing %@… %lld%%" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang cài %@… %lld%%"
+          }
+        }
+      }
+    },
+    "It calls PowerShell, which Wine only imitates; an installer may stop because of it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nó gọi PowerShell, thứ Wine chỉ giả lập; trình cài đặt có thể dừng vì vậy."
+          }
+        }
+      }
+    },
+    "It comes with a Windows driver (%@). Drivers do not run here; the parts that need it will fail." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nó kèm một driver Windows (%@). Driver không chạy được ở đây; phần nào cần nó sẽ hỏng."
+          }
+        }
+      }
+    },
+    "It crashed: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nó bị crash: %@"
+          }
+        }
+      }
+    },
+    "It draws its window with Microsoft Edge WebView2, which often shows an empty window here." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nó vẽ cửa sổ bằng Microsoft Edge WebView2, thứ thường chỉ hiện cửa sổ trống ở đây."
+          }
+        }
+      }
+    },
+    "It is an Electron app. Some of them show an empty window here." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đây là app Electron. Một số app loại này chỉ hiện cửa sổ trống ở đây."
+          }
+        }
+      }
+    },
+    "It needs %@, which the engine does not have. It may not start." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nó cần %@, thứ engine không có. Có thể nó không khởi động được."
+          }
+        }
+      }
+    },
+    "It needs .NET Framework (Wine Mono)." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nó cần .NET Framework (Wine Mono)."
+          }
+        }
+      }
+    },
+    "It needs .NET Framework: ExeHarbor installs Wine Mono into its environment before it first runs (about 80 MB)." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nó cần .NET Framework: ExeHarbor sẽ cài Wine Mono vào môi trường của nó trước lần chạy đầu (khoảng 80 MB)."
+          }
+        }
+      }
+    },
+    "It needs the .NET Desktop Runtime: ExeHarbor installs it from Microsoft into its environment before it first runs." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nó cần .NET Desktop Runtime: ExeHarbor sẽ cài bản của Microsoft vào môi trường của nó trước lần chạy đầu."
+          }
+        }
+      }
+    },
+    "It needs Wine Gecko to show web pages." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nó cần Wine Gecko để hiển thị trang web."
+          }
+        }
+      }
+    },
+    "It runs with your user's rights on this Mac. Run only programs you trust." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nó chạy với quyền của tài khoản bạn trên máy Mac này. Chỉ chạy chương trình bạn tin tưởng."
+          }
+        }
+      }
+    },
+    "It uses %@, anti-cheat that needs a Windows kernel driver. It cannot run on macOS." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nó dùng %@, một phần mềm chống gian lận cần driver nhân Windows. Nó không thể chạy trên macOS."
+          }
+        }
+      }
+    },
+    "Its window stays empty (Chromium)." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cửa sổ của nó vẫn trống (Chromium)."
+          }
+        }
+      }
+    },
+    "Keep an environment up after its last program" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giữ môi trường chạy sau khi chương trình cuối thoát"
+          }
+        }
+      }
+    },
+    "Kept so the next start draws its first frames without compiling them again. Clear it after a graphics problem or to free space." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Được giữ lại để lần mở sau vẽ những khung hình đầu mà không phải biên dịch lại. Xoá khi gặp lỗi đồ hoạ hoặc cần giải phóng dung lượng."
+          }
+        }
+      }
+    },
+    "Kind" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loại"
+          }
+        }
+      }
+    },
+    "Language" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ngôn ngữ"
+          }
+        }
+      }
+    },
+    "Last Results" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kết quả gần nhất"
+          }
+        }
+      }
+    },
+    "Library" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thư viện"
+          }
+        }
+      }
+    },
+    "Licences" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giấy phép"
+          }
+        }
+      }
+    },
+    "Licences and sources of the engine" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giấy phép và mã nguồn của engine"
+          }
+        }
+      }
+    },
+    "Light" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sáng"
+          }
+        }
+      }
+    },
+    "Low Power Mode is on: the Mac slows its processor and graphics, and games run slower." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chế độ Nguồn điện thấp đang bật: máy Mac giảm tốc bộ xử lý và đồ hoạ, game sẽ chạy chậm hơn."
+          }
+        }
+      }
+    },
+    "Low Power Mode is on: the numbers will be lower than this Mac can do." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chế độ Nguồn điện thấp đang bật: kết quả sẽ thấp hơn khả năng thật của máy Mac này."
+          }
+        }
+      }
+    },
+    "Mach9 %@ · %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mach9 %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "Mach9 project" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dự án Mach9"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tên"
+          }
+        }
+      }
+    },
+    "New Environment" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Môi trường mới"
+          }
+        }
+      }
+    },
+    "New environments: use my Documents, Downloads, Music, Pictures and Movies" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Môi trường mới: dùng Tài liệu, Tải về, Nhạc, Ảnh và Phim của tôi"
+          }
+        }
+      }
+    },
+    "New environments: ⌘ works as Ctrl" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Môi trường mới: ⌘ làm phím Ctrl"
+          }
+        }
+      }
+    },
+    "No" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không"
+          }
+        }
+      }
+    },
+    "No account, no telemetry. ExeHarbor connects only to download the engine and components you ask for, from their publishers, and to check for its own updates." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không tài khoản, không thu thập dữ liệu. ExeHarbor chỉ kết nối mạng để tải engine và các thành phần bạn yêu cầu từ chính nơi phát hành, và để kiểm tra cập nhật của nó."
+          }
+        }
+      }
+    },
+    "No programs yet" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa có chương trình nào"
+          }
+        }
+      }
+    },
+    "Not run yet." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa chạy lần nào."
+          }
+        }
+      }
+    },
+    "Nothing is running." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có gì đang chạy."
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "Open .exe Files with ExeHarbor" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở tệp .exe bằng ExeHarbor"
+          }
+        }
+      }
+    },
+    "Open Drive C:" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở ổ C:"
+          }
+        }
+      }
+    },
+    "Open Windows Program…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở chương trình Windows…"
+          }
+        }
+      }
+    },
+    "Percent of the Mac build. Higher is better." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phần trăm so với bản cho Mac. Càng cao càng tốt."
+          }
+        }
+      }
+    },
+    "Performance" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiệu năng"
+          }
+        }
+      }
+    },
+    "Preparing %@…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang chuẩn bị %@…"
+          }
+        }
+      }
+    },
+    "Preparing the first Windows environment (about 30 seconds, once)…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang chuẩn bị môi trường Windows đầu tiên (khoảng 30 giây, chỉ một lần)…"
+          }
+        }
+      }
+    },
+    "Preparing…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang chuẩn bị…"
+          }
+        }
+      }
+    },
+    "Preparing… %lld%%" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang chuẩn bị… %lld%%"
+          }
+        }
+      }
+    },
+    "Privacy" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quyền riêng tư"
+          }
+        }
+      }
+    },
+    "Processor cores reported" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Số lõi CPU báo cho chương trình"
+          }
+        }
+      }
+    },
+    "Program" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chương trình"
+          }
+        }
+      }
+    },
+    "Programs" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chương trình"
+          }
+        }
+      }
+    },
+    "Programs you run show up here." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chương trình bạn đã chạy sẽ hiện ở đây."
+          }
+        }
+      }
+    },
+    "Quit" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thoát"
+          }
+        }
+      }
+    },
+    "Quit ExeHarbor" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thoát ExeHarbor"
+          }
+        }
+      }
+    },
+    "Recent" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gần đây"
+          }
+        }
+      }
+    },
+    "Released %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phát hành %@"
+          }
+        }
+      }
+    },
+    "Reload Log" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tải lại log"
+          }
+        }
+      }
+    },
+    "Remove from Library" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gỡ khỏi thư viện"
+          }
+        }
+      }
+    },
+    "Retina (sharper, for programs that handle high DPI; slower 3D)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retina (nét hơn, cho chương trình hỗ trợ DPI cao; 3D chậm hơn)"
+          }
+        }
+      }
+    },
+    "Run" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chạy"
+          }
+        }
+      }
+    },
+    "Run a Program from It…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chạy một chương trình trong đó…"
+          }
+        }
+      }
+    },
+    "Run a program to see how long it takes to show its window." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chạy một chương trình để xem nó mất bao lâu mới hiện cửa sổ."
+          }
+        }
+      }
+    },
+    "Run Benchmark" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chạy bài đo"
+          }
+        }
+      }
+    },
+    "Run with Diagnostics" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chạy kèm chẩn đoán"
+          }
+        }
+      }
+    },
+    "Running" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang chạy"
+          }
+        }
+      }
+    },
+    "Running %@…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang chạy %@…"
+          }
+        }
+      }
+    },
+    "Settings" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài đặt"
+          }
+        }
+      }
+    },
+    "Settings apply the next time it starts. msync and the core count apply when its environment starts anew." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thiết lập có tác dụng từ lần khởi động sau. msync và số lõi có tác dụng khi môi trường của nó khởi động lại."
+          }
+        }
+      }
+    },
+    "Settings…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài đặt…"
+          }
+        }
+      }
+    },
+    "SHA-256" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SHA-256"
+          }
+        }
+      }
+    },
+    "Shader Cache" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bộ nhớ đệm shader"
+          }
+        }
+      }
+    },
+    "Show ExeHarbor" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiện ExeHarbor"
+          }
+        }
+      }
+    },
+    "Show in Finder" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiện trong Finder"
+          }
+        }
+      }
+    },
+    "Show Mac Shortcut" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiện lối tắt trên Mac"
+          }
+        }
+      }
+    },
+    "Show the Metal HUD (frame rate)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiện Metal HUD (số khung hình)"
+          }
+        }
+      }
+    },
+    "Signed by" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ký bởi"
+          }
+        }
+      }
+    },
+    "Something went wrong" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã có lỗi"
+          }
+        }
+      }
+    },
+    "Start-up" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khởi động"
+          }
+        }
+      }
+    },
+    "Stop" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dừng"
+          }
+        }
+      }
+    },
+    "Stop Everything in It" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dừng mọi thứ trong đó"
+          }
+        }
+      }
+    },
+    "System" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hệ thống"
+          }
+        }
+      }
+    },
+    "The engine is free software from its own project. Wine and parts of the graphics stack are under the GNU LGPL; their sources are listed by the engine project." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engine là phần mềm tự do của một dự án riêng. Wine và một phần lớp đồ họa theo giấy phép GNU LGPL; mã nguồn của chúng được dự án engine liệt kê."
+          }
+        }
+      }
+    },
+    "The engine is not ready yet." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engine chưa sẵn sàng."
+          }
+        }
+      }
+    },
+    "The installer finished but added no program to the Start menu. Open its folder in Environments to pick the program." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trình cài đặt đã chạy xong nhưng không thêm chương trình nào vào Start menu. Mở thư mục của nó trong Môi trường để chọn chương trình."
+          }
+        }
+      }
+    },
+    "The installer stopped with status %d. Its log is in Environments." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trình cài đặt dừng với mã %d. Log của nó nằm trong Môi trường."
+          }
+        }
+      }
+    },
+    "The signature is valid." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chữ ký hợp lệ."
+          }
+        }
+      }
+    },
+    "Tools" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Công cụ"
+          }
+        }
+      }
+    },
+    "Troubleshooting" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khắc phục sự cố"
+          }
+        }
+      }
+    },
+    "Try Again" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thử lại"
+          }
+        }
+      }
+    },
+    "Unpacking…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang giải nén…"
+          }
+        }
+      }
+    },
+    "Use my Documents, Downloads, Music, Pictures and Movies" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dùng Tài liệu, Tải về, Nhạc, Ảnh và Phim của tôi"
+          }
+        }
+      }
+    },
+    "Version %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phiên bản %@"
+          }
+        }
+      }
+    },
+    "Website" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trang web"
+          }
+        }
+      }
+    },
+    "Welcome to ExeHarbor" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chào mừng đến với ExeHarbor"
+          }
+        }
+      }
+    },
+    "Window in %@ s" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cửa sổ sau %@ giây"
+          }
+        }
+      }
+    },
+    "Windows Programs" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chương trình Windows"
+          }
+        }
+      }
+    },
+    "Windows programs on your Mac, as Mac apps." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chương trình Windows trên máy Mac, như app Mac."
+          }
+        }
+      }
+    },
+    "Wine" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wine"
+          }
+        }
+      }
+    },
+    "wined3d (most compatible, slower)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "wined3d (tương thích nhất, chậm hơn)"
+          }
+        }
+      }
+    },
+    "⌘ works as Ctrl (⌘C, ⌘V, ⌘S)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘ làm phím Ctrl (⌘C, ⌘V, ⌘S)"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

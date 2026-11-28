@@ -1,0 +1,323 @@
+import ExeHarborCore
+import SwiftUI
+
+/// The library: every program as a tile with its own icon. Drop a .exe or
+/// .msi anywhere on it to add one.
+struct ProgramsView: View {
+    private var library = Library.shared
+    @State private var selected: ProgramRecord.ID?
+    @State private var isTargeted = false
+    @State private var search = ""
+
+    private var shown: [ProgramRecord] {
+        search.isEmpty ? library.programs : library.programs.filter { $0.name.localizedCaseInsensitiveContains(search) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if library.programs.isEmpty {
+                    ContentUnavailableView {
+                        Label("No programs yet", systemImage: "square.grid.2x2")
+                    } description: {
+                        Text("Drop a Windows program or installer here, open one from Finder, or choose File › Open Windows Program….")
+                    } actions: {
+                        Button("Open Windows Program…") { OpenPanel.choose() }
+                    }
+                } else {
+                    ScrollView {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 120, maximum: 150), spacing: 18)], spacing: 22) {
+                            ForEach(shown) { program in
+                                NavigationLink(value: program.id) { ProgramTile(program: program) }
+                                    .buttonStyle(.plain)
+                                    .contextMenu { ProgramMenu(program: program) }
+                            }
+                        }
+                        .padding(22)
+                    }
+                    .searchable(text: $search, placement: .toolbar)
+                }
+            }
+            .navigationDestination(for: ProgramRecord.ID.self) { id in
+                if let program = library.programs.first(where: { $0.id == id }) {
+                    ProgramDetailView(program: program)
+                }
+            }
+            .navigationTitle(Text(verbatim: String(localized: "Programs", bundle: AppLocale.bundle)))
+            .toolbar {
+                ToolbarItem {
+                    Button { OpenPanel.choose() } label: { Label("Open Windows Program…", systemImage: "plus") }
+                }
+            }
+        }
+        .overlay {
+            if isTargeted {
+                RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor, lineWidth: 3).padding(6)
+            }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            let files = urls.filter(SupportedFiles.accepts)
+            files.forEach(library.open)
+            return !files.isEmpty
+        } isTargeted: { isTargeted = $0 }
+    }
+}
+
+struct ProgramIcon: View {
+    let png: Data?
+    var size: CGFloat = 64
+
+    var body: some View {
+        if let png, let image = NSImage(data: png) {
+            Image(nsImage: image).resizable().interpolation(.high).frame(width: size, height: size)
+        } else {
+            Image(systemName: "macwindow").resizable().scaledToFit().foregroundStyle(.secondary)
+                .frame(width: size * 0.8, height: size * 0.8).frame(width: size, height: size)
+        }
+    }
+}
+
+extension ProgramIcon {
+    /// The name next to it says the same; VoiceOver reads it once.
+    func decorative() -> some View { accessibilityHidden(true) }
+}
+
+struct ProgramTile: View {
+    let program: ProgramRecord
+    private var library = Library.shared
+
+    init(program: ProgramRecord) { self.program = program }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ZStack(alignment: .bottomTrailing) {
+                ProgramIcon(png: program.iconPNG)
+                if library.running.contains(where: { $0.programID == program.id }) {
+                    Circle().fill(.green).frame(width: 12, height: 12).overlay(Circle().stroke(.background, lineWidth: 2))
+                }
+            }
+            Text(verbatim: program.name).font(.callout).multilineTextAlignment(.center).lineLimit(2)
+        }
+        .frame(width: 120)
+        .contentShape(Rectangle())
+        .simultaneousGesture(TapGesture(count: 2).onEnded { library.launch(program) })
+        // One element for VoiceOver: the name, whether it runs, and Run as its action.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: program.name))
+        .accessibilityValue(library.running.contains(where: { $0.programID == program.id }) ? Text("Running") : Text(verbatim: ""))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(named: Text("Run")) { library.launch(program) }
+    }
+}
+
+struct ProgramMenu: View {
+    let program: ProgramRecord
+
+    var body: some View {
+        Button("Run") { Library.shared.launch(program) }
+        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([program.executable]) }
+        if let shortcut = program.shortcutPath {
+            Button("Show Mac Shortcut") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: shortcut)]) }
+        }
+        Divider()
+        Button("Remove from Library", role: .destructive) { Library.shared.remove(program) }
+    }
+}
+
+/// One program: run it, tune it, see how it went.
+struct ProgramDetailView: View {
+    let program: ProgramRecord
+    private var library = Library.shared
+    @State private var log = ""
+    @State private var name = ""
+    @State private var argumentsText = ""
+    @State private var shaderBytes: Int64 = 0
+
+    init(program: ProgramRecord) { self.program = program }
+
+    private var environment: EnvironmentRecord? { library.environments.first { $0.id == program.environmentID } }
+    private var launches: [LaunchRecord] { (try? library.database?.launches(of: program.id)) ?? [] }
+    private var findings: [LogFinding] { LogExplainer.findings(in: log) }
+
+    var body: some View {
+        Form {
+            Section {
+                HStack(spacing: 16) {
+                    ProgramIcon(png: program.iconPNG, size: 72).decorative()
+                    VStack(alignment: .leading, spacing: 4) {
+                        TextField("Name", text: $name)
+                            .textFieldStyle(.plain).font(.title2.bold())
+                            .onSubmit { if !name.isEmpty, name != program.name { library.rename(program, to: name) } }
+                        Text(verbatim: [program.company, program.version, program.architecture].compactMap { $0 }.joined(separator: " · "))
+                            .foregroundStyle(.secondary)
+                        if let environment {
+                            Text("Environment: \(environment.displayName)").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    Button("Run") { library.launch(program) }.buttonStyle(.borderedProminent).controlSize(.large)
+                }
+            }
+            Section("Performance") {
+                if ProcessInfo.processInfo.isLowPowerModeEnabled {
+                    Label("Low Power Mode is on: the Mac slows its processor and graphics, and games run slower.", systemImage: "battery.25percent")
+                        .foregroundStyle(.orange)
+                }
+                Picker("Direct3D", selection: overrideBinding(\.graphics, default: .automatic)) {
+                    Text("Automatic (Metal)").tag(GraphicsBackend.automatic)
+                    Text("wined3d (most compatible, slower)").tag(GraphicsBackend.wined3d)
+                }
+                Toggle("Fast synchronization (msync)", isOn: overrideBinding(\.msync, default: true))
+                Picker("Processor cores reported", selection: overrideBinding(\.cpuCount, default: nil)) {
+                    Text("All").tag(Int?.none)
+                    ForEach([1, 2, 4, 6, 8], id: \.self) { Text(verbatim: "\($0)").tag(Int?.some($0)) }
+                }
+                Toggle("Show the Metal HUD (frame rate)", isOn: overrideBinding(\.metalHUD, default: false))
+                TextField("Arguments", text: $argumentsText)
+                    .onSubmit {
+                        var overrides = program.overrides
+                        let parts = argumentsText.split(separator: " ").map(String.init)
+                        overrides.arguments = parts.isEmpty ? nil : parts
+                        library.setOverrides(overrides, for: program)
+                    }
+                if !program.graphics.isEmpty {
+                    LabeledContent("Detected graphics") {
+                        Text(verbatim: program.graphicsAPIs.map(GraphicsNames.name).sorted().joined(separator: ", "))
+                    }
+                }
+                Text("Settings apply the next time it starts. msync and the core count apply when its environment starts anew.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if shaderBytes > 0 {
+                Section("Shader Cache") {
+                    LabeledContent("Compiled shaders") {
+                        HStack {
+                            Text(ByteCountFormatter.string(fromByteCount: shaderBytes, countStyle: .file))
+                            Button("Clear") {
+                                ShaderCache.standard?.clear(library.shaderFolders(of: program))
+                                measureShaders()
+                            }
+                            .disabled(library.isRunning(program: program))
+                        }
+                    }
+                    Text("Kept so the next start draws its first frames without compiling them again. Clear it after a graphics problem or to free space.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Section("History") {
+                if launches.isEmpty {
+                    Text("Not run yet.").foregroundStyle(.secondary)
+                }
+                ForEach(launches) { launch in
+                    HStack {
+                        Text(launch.startedAt, format: .dateTime.day().month().hour().minute())
+                        Spacer()
+                        if let ms = launch.firstWindowMs {
+                            Text("Window in \(Double(ms) / 1000, format: .number.precision(.fractionLength(2))) s").foregroundStyle(.secondary)
+                        }
+                        if let ended = launch.endedAt {
+                            Text(Duration.seconds(ended.timeIntervalSince(launch.startedAt)), format: .units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            Section("Troubleshooting") {
+                ForEach(findings, id: \.self) { FindingRow(finding: $0, environmentID: program.environmentID) }
+                HStack {
+                    Button("Run with Diagnostics") { library.launch(program, diagnostic: true) }
+                    Button("Copy Report") {
+                        let report = DiagnosticReport.make(appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
+                                                           engine: library.descriptor, plan: library.plan(for: program), log: log)
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(report, forType: .string)
+                    }
+                    Button("Reload Log") { log = library.log(of: program) }
+                }
+                if !log.isEmpty {
+                    ScrollView {
+                        Text(verbatim: String(log.suffix(6000)))
+                            .font(.system(.caption, design: .monospaced))
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(height: 180)
+                }
+            }
+            Section {
+                HStack {
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([program.executable]) }
+                    if let shortcut = program.shortcutPath {
+                        Button("Show Mac Shortcut") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: shortcut)]) }
+                    }
+                    Spacer()
+                    Button("Remove from Library", role: .destructive) { library.remove(program) }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle(Text(verbatim: program.name))
+        // A run with diagnostics shows what it found as soon as the program stops.
+        .onChange(of: library.running) { _, _ in
+            log = library.log(of: program)
+            measureShaders()
+        }
+        .onAppear {
+            log = library.log(of: program)
+            measureShaders()
+            name = program.name
+            argumentsText = (program.overrides.arguments ?? program.arguments).joined(separator: " ")
+        }
+    }
+
+    private func measureShaders() {
+        let folders = library.shaderFolders(of: program)
+        Task.detached {
+            let bytes = ShaderCache.standard?.size(of: folders) ?? 0
+            await MainActor.run { shaderBytes = bytes }
+        }
+    }
+
+    private func overrideBinding<T: Equatable>(_ key: WritableKeyPath<UserOverrides, T?>, default value: T) -> Binding<T> {
+        Binding(get: { program.overrides[keyPath: key] ?? value }, set: { newValue in
+            var overrides = program.overrides
+            overrides[keyPath: key] = newValue == value ? nil : newValue
+            library.setOverrides(overrides, for: program)
+        })
+    }
+
+    private func overrideBinding(_ key: WritableKeyPath<UserOverrides, Int?>, default value: Int?) -> Binding<Int?> {
+        Binding(get: { program.overrides[keyPath: key] }, set: { newValue in
+            var overrides = program.overrides
+            overrides[keyPath: key] = newValue
+            library.setOverrides(overrides, for: program)
+        })
+    }
+}
+
+/// One thing the log says went wrong, with the fix when there is one.
+struct FindingRow: View {
+    let finding: LogFinding
+    let environmentID: UUID
+
+    var body: some View {
+        HStack {
+            Label { text } icon: { Image(systemName: "stethoscope").foregroundStyle(.orange) }
+            Spacer()
+            if let fix = finding.fix {
+                Button("Install \(fix.displayName)") { Library.shared.install(fix, in: environmentID) }
+            }
+        }
+    }
+
+    private var text: Text {
+        switch finding {
+        case .missingDLL(let dll): Text("\(dll) is missing.")
+        case .needsWineMono: Text("It needs .NET Framework (Wine Mono).")
+        case .needsGecko: Text("It needs Wine Gecko to show web pages.")
+        case .usesPowerShell: Text("It calls PowerShell, which Wine only imitates; an installer may stop because of it.")
+        case .crashed(let what): Text("It crashed: \(what)")
+        case .blankChromium: Text("Its window stays empty (Chromium).")
+        }
+    }
+}

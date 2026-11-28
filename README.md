@@ -1,0 +1,126 @@
+# ExeHarbor
+
+Windows programs on your Mac, as Mac apps. A native macOS app (Swift, SwiftUI) for Apple silicon
+that installs and runs Windows programs with an engine built for arm64: Wine with FEX, no
+Rosetta.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/programs-dark.png"><img src="docs/screenshots/programs-light.png" alt="The library: 7-Zip, KeePass, Notepad++ and VLC, each with its own icon"></picture>
+
+## What it does
+
+- **Open a Windows file and it runs.** Double-click a `.exe`, `.msi` or `.lnk`, drop it on the
+  window or the Dock icon, or choose File › Open Windows Program…. Before the first run a card
+  says what the file is (program or installer, the CPU it was built for, the graphics it uses)
+  and anything known to stop it.
+- **Each program is a Mac app.** ExeHarbor makes a small app for every program in
+  `~/Applications/ExeHarbor`, with the program's own name and icon, so it shows in the Dock,
+  ⌘Tab, Spotlight and Launchpad like any other app.
+- **Installers get an environment of their own.** An installer runs in a fresh Windows
+  environment and what it puts in the Start menu becomes your programs. The Windows desktop stays
+  inside the environment, so installers never drop shortcuts on your Mac's Desktop. A new
+  environment takes under a second and almost no disk: it is a copy-on-write clone of a template.
+- **What a program needs, before it fails.** A .NET Framework program gets Wine Mono, and a .NET
+  program the .NET Desktop Runtime, installed into its environment before its first run.
+- **Settings that come from measurements.** ⌘ works as Ctrl, the hardware x86 memory ordering of
+  Apple silicon, msync, an environment kept up for a minute after its last program so the next
+  start is about twice as fast. Each program can override the Direct3D implementation, msync, the
+  cores it sees and the Metal HUD; each environment can draw at Retina resolution for programs
+  that handle high DPI (off by default: programs that don't would come out at half size). A
+  program's compiled shaders are kept for faster first frames, and its page shows their size
+  and clears them.
+- **Says why something fails.** A run with diagnostics explains the log in plain words (a missing
+  DLL, .NET Framework needed, a crash) and installs the fix when there is one: Wine Mono, Wine
+  Gecko, the Visual C++ Redistributable or the .NET Desktop Runtime, from their publishers.
+- **Measures itself.** A Performance page runs 7-Zip's benchmark as the Mac build, as a Windows
+  ARM64 program and as a Windows x64 program, and keeps how long each program takes to show its
+  first window.
+- **English and Vietnamese,** light, dark or system appearance, a menu bar panel with what runs
+  and what you ran last, Sparkle updates.
+
+## How it works
+
+ExeHarbor does not translate anything itself. It downloads, checks and drives the
+[Mach9](https://github.com/athei/mach9) engine: Wine 11 built for arm64, with
+[FEX](https://github.com/FEX-Emu/FEX) translating x86 and x64 code, DXMT for Direct3D 10 and 11,
+vkd3d-proton for Direct3D 12 and mtld3d for Direct3D 9, all on Metal. x64 programs run as
+ARM64EC: Wine and the graphics stack run natively and only the program's own code is translated.
+
+Wine on arm64 needs Apple's cross-architecture entitlement, which only a signed, provisioned app
+bundle can carry. The engine ships that bundle signed and notarized; ExeHarbor downloads it on
+first launch (about 130 MB), checks its SHA-256 and that it is signed by the engine's
+Developer ID team, and never modifies it. A program shortcut runs the engine's loader through a
+link inside the shortcut, which is how the Dock shows the program's own name and icon.
+
+## How fast
+
+Measured on a MacBook Pro M3 Pro with macOS 27.3, against CrossOver 26.3 (Wine x86_64 under
+Rosetta 2) on the same Mac:
+
+| Benchmark | Windows x64 | Windows x86 | Windows ARM64 |
+|---|---|---|---|
+| 7-Zip, multi-thread, of the Mac build | 84% (CrossOver: 84%) | 64% (CrossOver: 57%) | 94% |
+| 7-Zip, single-thread, of the Mac build | 83% (CrossOver: 84%) | 63% (CrossOver: 59%) | 93% |
+| CPython, of the Mac build | 42% (CrossOver: 44%) | 31% (CrossOver: 28%) | 79% |
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/performance-dark.png"><img src="docs/screenshots/performance-light.png" alt="The Performance page: 7-Zip's benchmark as the Mac build, a Windows ARM64 program and a Windows x64 program"></picture>
+
+A program with a Windows ARM64 build runs almost at native speed: prefer it when there is one.
+Small programs show their window in about 1 s when their environment is up (2 s cold).
+
+Graphics, 1920×1080 in a window, built-in display:
+
+| Benchmark | ExeHarbor | CrossOver 26.3 | Mac build |
+|---|---|---|---|
+| Unigine Heaven 4.0, Direct3D 11 (32-bit) | 58.5 fps | 25.7 fps | none |
+| Unigine Heaven 4.0, Direct3D 9 (32-bit) | 91.2 fps | 36.0 fps | none |
+| GravityMark 1.89, Direct3D 11 | 60.7 fps | stops while loading | 76.6 fps (Metal) |
+| GravityMark 1.89, Direct3D 12 | does not start | 75.1 fps | 76.6 fps (Metal) |
+
+## What does not work
+
+- **Kernel-level anti-cheat** (Easy Anti-Cheat, BattlEye, Vanguard and the like) and anything
+  else that needs a Windows driver. ExeHarbor says so before the first run.
+- **Many Electron and WebView2 apps** open an empty window.
+- **Programs that need a DLL the engine lacks,** for example `WinSCard.dll` (smart cards).
+- **Some Direct3D 12 programs** do not start: Direct3D 12 is the weakest part of the engine today.
+- The windows are Windows windows: their buttons, menus and dialogs look like Windows.
+- A program runs with your user's rights. Wine is not a sandbox: run only what you trust.
+- When a program opens your Documents or Downloads, macOS asks for permission in that program's
+  name, as for any Mac app. ExeHarbor itself never reads those folders.
+
+Known programs and what they need are in
+[`compat-rules.json`](ExeHarborApp/Resources/compat-rules.json); corrections and new entries are
+welcome, each with the engine, macOS version and date it was checked on.
+
+## Requirements
+
+- A Mac with Apple silicon.
+- macOS 26.4 or later (the engine's floor). Tested on macOS 27.3.
+
+## Privacy
+
+No account, no telemetry, no analytics. ExeHarbor connects only to download the engine (from
+GitHub), the components you ask for (from WineHQ and Microsoft), 7-Zip for the benchmark (from
+GitHub), and to check for its own updates at `updates.dangkhoabach.vn`.
+
+## Building
+
+Xcode 27 and macOS 26.4 or later.
+
+```bash
+cp Local.xcconfig.example Local.xcconfig
+(cd ExeHarborCore && swift test)
+xcodebuild -project ExeHarbor.xcodeproj -scheme ExeHarborApp -configuration Debug build
+```
+
+`ExeHarborCore` is a Swift package with everything that is not UI: reading PE files and Windows
+shortcuts, the engine download and checks, environments, launch plans, the compatibility rules
+and the library database (GRDB). `ExeHarborApp` is the app. `Launcher/launcher.c` is the
+executable of every program shortcut, built into the app's resources.
+
+Releases: [docs/release.md](docs/release.md).
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The engine and the components ExeHarbor downloads keep their own
+licences: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

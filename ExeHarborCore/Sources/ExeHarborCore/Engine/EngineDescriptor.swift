@@ -1,0 +1,112 @@
+import Foundation
+
+/// One engine build ExeHarbor knows how to download, check and run. The
+/// values are pinned here: a different file, signer or layout is refused.
+public struct EngineDescriptor: Sendable, Equatable, Codable {
+    public var id: String
+    public var version: String
+    public var url: URL
+    public var sha256: String
+    public var byteCount: Int64
+    /// The Developer ID team that signed the loader app.
+    public var teamID: String
+    /// The folder the archive unpacks to.
+    public var archiveRoot: String
+    public var minimumMacOS: OperatingSystemVersion
+    /// Where its licences and the source of its GNU-licensed parts are listed.
+    public var sourcesURL: URL
+
+    public var folderName: String { "\(id)-\(version)" }
+
+    public static func == (a: Self, b: Self) -> Bool { a.id == b.id && a.version == b.version && a.sha256 == b.sha256 }
+}
+
+extension OperatingSystemVersion: @retroactive Codable, @retroactive Equatable {
+    public init(from decoder: Decoder) throws {
+        var c = try decoder.unkeyedContainer()
+        self.init(majorVersion: try c.decode(Int.self), minorVersion: try c.decode(Int.self), patchVersion: try c.decode(Int.self))
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.unkeyedContainer()
+        try c.encode(majorVersion); try c.encode(minorVersion); try c.encode(patchVersion)
+    }
+
+    public static func == (a: Self, b: Self) -> Bool {
+        a.majorVersion == b.majorVersion && a.minorVersion == b.minorVersion && a.patchVersion == b.patchVersion
+    }
+}
+
+extension EngineDescriptor {
+    /// Mach9 (github.com/athei/mach9): Wine 11.21 for arm64 with FEX, a
+    /// pre-signed loader holding Apple's cross-architecture entitlement.
+    public static let mach9 = EngineDescriptor(
+        id: "mach9",
+        version: "0.4.0",
+        url: URL(string: "https://github.com/athei/mach9/releases/download/v0.4.0/wine-v0.4.0-macos-arm64.tar.xz")!,
+        sha256: "3b81aac9b93d5652872673b400769ec525f3bc2f1f7e2ec82c9f851d0a0db05d",
+        byteCount: 131_698_496,
+        teamID: "WLKUUJD25W",
+        archiveRoot: "wine",
+        minimumMacOS: OperatingSystemVersion(majorVersion: 26, minorVersion: 4, patchVersion: 0),
+        sourcesURL: URL(string: "https://github.com/athei/mach9/blob/v0.4.0/docs/internals.md#licences")!)
+
+    public static let current = mach9
+}
+
+/// Paths inside an unpacked engine.
+public struct EngineLayout: Sendable, Equatable {
+    public let root: URL
+
+    public init(root: URL) { self.root = root }
+
+    public var wine: URL { root.appendingPathComponent("bin/wine") }
+    public var wineserver: URL { root.appendingPathComponent("bin/wineserver") }
+    public var loaderApp: URL { root.appendingPathComponent("lib/wine/aarch64-unix/wine.app") }
+    /// The loader's executable itself: a symlink to it named after a program
+    /// makes macOS show that name in the Dock and ⌘Tab.
+    public var loaderExecutable: URL { loaderApp.appendingPathComponent("Contents/MacOS/wine") }
+
+    /// Every Windows module the engine ships, lowercased, for the missing-DLL check.
+    public func moduleNames() -> Set<String> {
+        let fm = FileManager.default
+        var names = Set<String>()
+        var folders = ["lib/wine/aarch64-windows", "lib/wine/i386-windows"].map { root.appendingPathComponent($0) }
+        for tree in ["lib/wine/d3d9", "lib/wine/dxgi"] {
+            let base = root.appendingPathComponent(tree)
+            for impl in (try? fm.contentsOfDirectory(atPath: base.path)) ?? [] {
+                folders.append(base.appendingPathComponent(impl))
+                for arch in (try? fm.contentsOfDirectory(atPath: base.appendingPathComponent(impl).path)) ?? [] {
+                    folders.append(base.appendingPathComponent(impl).appendingPathComponent(arch))
+                }
+            }
+        }
+        for folder in folders {
+            for name in (try? fm.contentsOfDirectory(atPath: folder.path)) ?? [] {
+                names.insert(name.lowercased())
+            }
+        }
+        return names
+    }
+}
+
+/// Add-ons Wine downloads from WineHQ on demand; the engine does not ship
+/// them. Pinned to the versions this Wine (11.21) asks for.
+public struct AddOn: Sendable, Equatable {
+    public var name: String
+    public var url: URL
+    public var sha256: String
+
+    public static let wineMono = AddOn(
+        name: "Wine Mono 11.3.0",
+        url: URL(string: "https://dl.winehq.org/wine/wine-mono/11.3.0/wine-mono-11.3.0-x86.msi")!,
+        sha256: "df2dfc1665c2511882e7cabd56eafd0c0a3d94e5a7e86f969277f6c189d418d3")
+    public static let wineGecko64 = AddOn(
+        name: "Wine Gecko 2.47.4 (64-bit)",
+        url: URL(string: "https://dl.winehq.org/wine/wine-gecko/2.47.4/wine-gecko-2.47.4-x86_64.msi")!,
+        sha256: "e590b7d988a32d6aa4cf1d8aa3aa3d33766fdd4cf4c89c2dcc2095ecb28d066f")
+    public static let wineGecko32 = AddOn(
+        name: "Wine Gecko 2.47.4 (32-bit)",
+        url: URL(string: "https://dl.winehq.org/wine/wine-gecko/2.47.4/wine-gecko-2.47.4-x86.msi")!,
+        sha256: "26cecc47706b091908f7f814bddb074c61beb8063318e9efc5a7f789857793d6")
+}

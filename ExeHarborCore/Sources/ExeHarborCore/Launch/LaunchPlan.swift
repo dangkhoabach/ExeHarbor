@@ -1,0 +1,112 @@
+import Foundation
+
+/// The Direct3D implementation a program gets. `automatic` leaves the
+/// engine's own choice (mtld3d for D3D9, DXMT for D3D10/11, vkd3d-proton for D3D12).
+public enum GraphicsBackend: String, Sendable, Codable, CaseIterable {
+    case automatic, wined3d
+}
+
+/// The only thing that goes from "understanding the file" to "running it".
+/// Every value that is not the default says where it came from (`reasons`).
+public struct LaunchPlan: Sendable, Equatable {
+    public enum Source: String, Sendable, Equatable {
+        case user, rule, inspection, measured
+    }
+
+    public struct Reason: Sendable, Equatable {
+        public var setting: String
+        public var value: String
+        public var source: Source
+        public var note: String
+    }
+
+    /// Unix path of the .exe (or .msi, run through msiexec).
+    public var executable: URL
+    public var arguments: [String]
+    /// The Windows working directory: the program's folder unless said otherwise.
+    public var workingDirectory: URL
+    public var graphics: GraphicsBackend
+    public var msync: Bool
+    /// nil reports every core. Measured on an M3 Pro: reporting only the 6 performance cores made
+    /// 7-Zip 23% slower and single-threaded code no faster.
+    public var cpuCount: Int?
+    public var metalHUD: Bool
+    public var reasons: [Reason]
+
+    public var isInstallerPackage: Bool { executable.pathExtension.lowercased() == "msi" }
+}
+
+/// Per-program choices a user made in the program's page; they win over
+/// rules and inspection.
+public struct UserOverrides: Sendable, Equatable, Codable {
+    public var graphics: GraphicsBackend?
+    public var msync: Bool?
+    public var cpuCount: Int?
+    public var metalHUD: Bool?
+    public var arguments: [String]?
+
+    public init(graphics: GraphicsBackend? = nil, msync: Bool? = nil, cpuCount: Int? = nil,
+                metalHUD: Bool? = nil, arguments: [String]? = nil) {
+        self.graphics = graphics
+        self.msync = msync
+        self.cpuCount = cpuCount
+        self.metalHUD = metalHUD
+        self.arguments = arguments
+    }
+}
+
+public enum LaunchPlanner {
+    /// User choice > the most specific compatibility rule > what the file says.
+    public static func plan(for executable: URL, facts: ProgramFacts, rules: [CompatRule],
+                            overrides: UserOverrides = UserOverrides()) -> LaunchPlan {
+        var reasons: [LaunchPlan.Reason] = []
+        let rule = rules.first { $0.set != nil }
+        let ruleNote = rule.map { "\($0.id): \($0.note)" } ?? ""
+
+        var graphics = GraphicsBackend.automatic
+        if let v = overrides.graphics {
+            graphics = v
+            reasons.append(.init(setting: "graphics", value: v.rawValue, source: .user, note: ""))
+        } else if let v = rule?.set?.graphics {
+            graphics = v
+            reasons.append(.init(setting: "graphics", value: v.rawValue, source: .rule, note: ruleNote))
+        }
+
+        var msync = true
+        if let v = overrides.msync {
+            msync = v
+            reasons.append(.init(setting: "msync", value: "\(v)", source: .user, note: ""))
+        } else if let v = rule?.set?.msync {
+            msync = v
+            reasons.append(.init(setting: "msync", value: "\(v)", source: .rule, note: ruleNote))
+        }
+
+        var cpuCount: Int?
+        if let v = overrides.cpuCount {
+            cpuCount = v
+            reasons.append(.init(setting: "cpuCount", value: "\(v)", source: .user, note: ""))
+        } else if let v = rule?.set?.cpuCount {
+            cpuCount = v
+            reasons.append(.init(setting: "cpuCount", value: "\(v)", source: .rule, note: ruleNote))
+        }
+
+        var arguments = rule?.set?.arguments ?? []
+        if let v = overrides.arguments { arguments = v }
+
+        if !facts.graphics.isEmpty {
+            let apis = facts.graphics.map(\.rawValue).sorted().joined(separator: ", ")
+            reasons.append(.init(setting: "graphics.detected", value: apis, source: .inspection, note: ""))
+        }
+
+        return LaunchPlan(
+            executable: executable,
+            arguments: arguments,
+            workingDirectory: executable.deletingLastPathComponent(),
+            graphics: graphics,
+            msync: msync,
+            cpuCount: cpuCount,
+            metalHUD: overrides.metalHUD ?? false,
+            reasons: reasons)
+    }
+
+}
