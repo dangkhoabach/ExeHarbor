@@ -38,6 +38,7 @@ public struct Mach9Adapter: EngineAdapter {
         // Squirrel's Update.exe (Discord, Slack…) starts the program it names after --processStart.
         let target = plan.arguments.firstIndex(of: "--processStart").flatMap { plan.arguments.indices.contains($0 + 1) ? plan.arguments[$0 + 1] : nil }
         if !settings.isEmpty { env["WINE_COMPATDB"] = (["exe=\(target ?? exeName)"] + settings).joined(separator: ";") }
+        if let rulesFile = plan.rulesFile { env["WINE_COMPATDB_FILE"] = rulesFile.path }
         let program = Self.windowsPath(plan.executable, prefix: prefix)
         let arguments = plan.isInstallerPackage ? ["msiexec", "/i", program] + plan.arguments : [program] + plan.arguments
         return LaunchCommand(arguments: arguments, environment: env, workingDirectory: plan.workingDirectory)

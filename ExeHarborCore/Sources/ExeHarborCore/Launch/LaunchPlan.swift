@@ -38,6 +38,9 @@ public struct LaunchPlan: Sendable, Equatable {
     /// d3d12.dll fails to load, so a program that can draw another way does:
     /// D3D12 is the weakest part of the engine, D3D11 on DXMT its strongest.
     public var hidesD3D12 = false
+    /// A file of compatdb rules the engine reads besides `WINE_COMPATDB`
+    /// (`WINE_COMPATDB_FILE`): Steam's, with the rules for the games it starts.
+    public var rulesFile: URL?
 
     public var isInstallerPackage: Bool { executable.pathExtension.lowercased() == "msi" }
 }

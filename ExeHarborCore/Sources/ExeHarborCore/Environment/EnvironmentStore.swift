@@ -95,10 +95,11 @@ public struct EnvironmentStore: Sendable {
     /// What Windows has out of the box and the engine does not, which every
     /// environment gets so programs that take it for granted do not stop:
     /// Microsoft's Visual C++ runtime (x64 and x86), .NET Framework (as Wine
-    /// Mono, with its assemblies in the runtime directory as on Windows) and
-    /// type libraries that COM clients such as comtypes can read.
+    /// Mono, with its assemblies in the runtime directory as on Windows), type
+    /// libraries that COM clients such as comtypes can read, and Mac fonts for
+    /// Chinese, Japanese and Korean text.
     public enum Baseline: String, CaseIterable, Sendable {
-        case visualCpp, dotNetFramework, frameworkDirectory, typeLibraries
+        case visualCpp, dotNetFramework, frameworkDirectory, typeLibraries, asianFonts
 
         public var displayName: String {
             switch self {
@@ -106,6 +107,7 @@ public struct EnvironmentStore: Sendable {
             case .dotNetFramework: Component.wineMono.displayName
             case .frameworkDirectory: ".NET Framework assemblies"
             case .typeLibraries: "COM type libraries"
+            case .asianFonts: "fonts for Asian languages"
             }
         }
 
@@ -115,6 +117,7 @@ public struct EnvironmentStore: Sendable {
             case .dotNetFramework: Component.wineMono.isInstalled(in: prefix)
             case .frameworkDirectory: FrameworkDirectory.isFilled(in: prefix)
             case .typeLibraries: TypeLibRepair.isApplied(in: prefix)
+            case .asianFonts: FontReplacements.isApplied(in: prefix)
             }
         }
     }
@@ -138,6 +141,7 @@ public struct EnvironmentStore: Sendable {
             case .dotNetFramework: try await ComponentInstaller.install(.wineMono, into: prefix, engine: engine, log: log, progress: scale)
             case .frameworkDirectory: try FrameworkDirectory.fill(prefix)
             case .typeLibraries: try await TypeLibRepair.apply(to: prefix, engine: engine)
+            case .asianFonts: try await FontReplacements.apply(to: prefix, engine: engine)
             }
             progress(Double(index + 1) / Double(missing.count))
         }

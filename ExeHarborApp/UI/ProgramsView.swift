@@ -147,6 +147,7 @@ struct ProgramDetailView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         TextField("Name", text: $name)
                             .textFieldStyle(.plain).font(.title2.bold())
+                            .labelsHidden()   // in a grouped Form the title would become a label beside the name
                             .onSubmit { if !name.isEmpty, name != program.name { library.rename(program, to: name) } }
                         Text(verbatim: [program.company, program.version, program.architecture].compactMap { $0 }.joined(separator: " · "))
                             .foregroundStyle(.secondary)

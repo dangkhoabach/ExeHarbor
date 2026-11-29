@@ -44,6 +44,9 @@ struct CompatTests {
         #expect(db.rules(for: setup).map(\.verdict) == [.broken])
         #expect(db.rules(for: ProgramIdentity(fileName: "NeoG.exe")).map(\.verdict) == [.broken])
         #expect(db.rules(for: ProgramIdentity(fileName: "Setup.exe", productName: "NeoG")).isEmpty)
+        // GTA V Legacy, by Steam app id: Story Mode without BattlEye, in Steam's rules file only.
+        #expect(db.steamRules.split(separator: "\n").contains("exe=steam:271590;arguments=-nobattleye"))
+        #expect(db.rules(for: ProgramIdentity(fileName: "GTA5.exe")).isEmpty)
     }
 }
 
@@ -147,6 +150,13 @@ struct AdapterTests {
         // The user chose Wine's own Direct3D: theirs to decide.
         #expect(!LaunchPlanner.plan(for: exe, facts: facts([.direct3D12, .direct3D11]), rules: [],
                                     overrides: UserOverrides(graphics: .wined3d)).hidesD3D12)
+    }
+
+    @Test func steamGetsTheRulesFileForItsGames() {
+        var steam = plan("/P/drive_c/Program Files (x86)/Steam/steam.exe")
+        steam.rulesFile = URL(fileURLWithPath: "/S/steam-rules.conf")
+        #expect(adapter.command(for: steam, prefix: prefix).environment["WINE_COMPATDB_FILE"] == "/S/steam-rules.conf")
+        #expect(adapter.command(for: plan("/P/drive_c/App/app.exe"), prefix: prefix).environment["WINE_COMPATDB_FILE"] == nil)
     }
 
     @Test func packagesGoThroughMsiexec() {

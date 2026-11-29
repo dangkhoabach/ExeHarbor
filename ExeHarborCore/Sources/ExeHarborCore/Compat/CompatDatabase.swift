@@ -13,6 +13,10 @@ public struct CompatRule: Sendable, Codable, Equatable {
         public var sha256: String?
         /// A file or folder next to the program, relative, e.g. `EasyAntiCheat/EasyAntiCheat_EOS.sys`.
         public var siblingFile: String?
+        /// A game Steam starts, by its app id: the rule reaches every process
+        /// of that game through Steam's rules file (`steamRules`), never a
+        /// program the user opens.
+        public var steamAppID: Int?
     }
 
     public enum Verdict: String, Sendable, Codable {
@@ -84,6 +88,7 @@ public struct CompatDatabase: Sendable {
     }
 
     func matches(_ m: CompatRule.Match, _ p: ProgramIdentity) -> Bool {
+        if m.steamAppID != nil { return false }
         if let v = m.fileName, v.caseInsensitiveCompare(p.fileName) != .orderedSame { return false }
         if let v = m.productName, v.caseInsensitiveCompare(p.productName ?? "") != .orderedSame { return false }
         if let v = m.companyName, v.caseInsensitiveCompare(p.companyName ?? "") != .orderedSame { return false }
@@ -100,6 +105,17 @@ public struct CompatDatabase: Sendable {
         }
         // A rule must say something about the program, not only about its folder.
         return m.fileName != nil || m.productName != nil || m.companyName != nil || m.sha256 != nil || m.siblingFile != nil
+    }
+
+    /// The rules for games by Steam app id, in the engine's compatdb format
+    /// (one per line), for the file Steam is started with: Steam hands its
+    /// environment to every game it starts, and the engine matches each
+    /// process by the app id Steam gives it.
+    public var steamRules: String {
+        rules.compactMap { rule -> String? in
+            guard let id = rule.match.steamAppID, let arguments = rule.set?.arguments, !arguments.isEmpty else { return nil }
+            return (["exe=steam:\(id)"] + arguments.map { "arguments=\($0)" }).joined(separator: ";")
+        }.joined(separator: "\n")
     }
 
     /// Dotted version numbers compared part by part, missing parts as 0.

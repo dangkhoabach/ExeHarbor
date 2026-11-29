@@ -128,6 +128,7 @@ final class Library {
         engineModules = layout.moduleNames()
         guard let store, !store.isTemplateReady else {
             engineState = .ready
+            refreshShortcuts()
             addRuntimesToTemplate()
             runQueuedFiles()
             return
@@ -137,11 +138,21 @@ final class Library {
             do {
                 try await store.prepareTemplate()
                 engineState = .ready
+                refreshShortcuts()
                 addRuntimesToTemplate()
                 runQueuedFiles()
             } catch {
                 engineState = .failed(ErrorText.describe(error))
             }
+        }
+    }
+
+    /// A program started from its Mac app in the Dock or Launchpad runs with
+    /// the settings written there, so each one gets those of this version
+    /// (its rules, the engine's path) when ExeHarbor opens.
+    func refreshShortcuts() {
+        for program in programs where program.shortcutPath != nil {
+            _ = try? makeShortcut(for: program)
         }
     }
 
@@ -460,6 +471,7 @@ final class Library {
         var copy = program
         copy.overrides = overrides
         try? database?.save(copy)
+        _ = try? makeShortcut(for: copy)   // a start from the Dock reads its settings there
         reload()
     }
 
@@ -504,6 +516,14 @@ final class Library {
                                        companyName: facts.company, version: facts.version, folder: program.executable.deletingLastPathComponent())
         var plan = LaunchPlanner.plan(for: program.executable, facts: facts, rules: compat.rules(for: identity), overrides: program.overrides)
         if program.overrides.arguments == nil, !program.arguments.isEmpty { plan.arguments = program.arguments }
+        // Steam: the rules for the games it starts, by app id, in a file the engine reads.
+        if identity.fileName.lowercased() == "steam.exe", facts.company?.hasPrefix("Valve") == true {
+            let file = storage.root.appendingPathComponent("steam-rules.conf")
+            if (try? String(contentsOf: file, encoding: .utf8)) != compat.steamRules {
+                try? compat.steamRules.write(to: file, atomically: true, encoding: .utf8)
+            }
+            plan.rulesFile = file
+        }
         return plan
     }
 
