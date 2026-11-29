@@ -230,8 +230,15 @@ public struct EnvironmentStore: Sendable {
     /// The variables every Wine process of ExeHarbor gets.
     public static func baseEnvironment(prefix: URL, extraOverrides: [String] = []) -> [String: String] {
         // winemenubuilder off: ExeHarbor makes the Mac shortcuts itself (ShortcutAppBuilder).
-        let overrides = (["winemenubuilder.exe"] + extraOverrides).map { "\($0)=d" }.joined(separator: ";")
-        return ["WINEPREFIX": prefix.path, "WINEDEBUG": "-all", "WINEDLLOVERRIDES": overrides]
+        // powershell off: the engine's is a stub that runs nothing and exits with 0, which
+        // installers read as an answer (electron-builder's take it as "the app is still running"
+        // and give up); without it they take their path for a Windows that has no PowerShell.
+        let overrides = (["winemenubuilder.exe", "powershell.exe"] + extraOverrides).map { "\($0)=d" }.joined(separator: ";")
+        return ["WINEPREFIX": prefix.path, "WINEDEBUG": "-all", "WINEDLLOVERRIDES": overrides,
+                // .NET 5 and later reads text through Windows' NLS instead of ICU: the engine's
+                // icu.dll crashes in a 64-bit process once Microsoft's Visual C++ runtime is
+                // installed (the baseline), and NLS is what Wine implements in full.
+                "DOTNET_SYSTEM_GLOBALIZATION_USENLS": "1"]
     }
 }
 

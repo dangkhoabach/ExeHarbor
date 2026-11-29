@@ -691,16 +691,6 @@
         }
       }
     },
-    "It is an Electron app. Some of them show an empty window here." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Đây là app Electron. Một số app loại này chỉ hiện cửa sổ trống ở đây."
-          }
-        }
-      }
-    },
     "It needs %@ from the Visual C++ Redistributable: ExeHarbor installs it from Microsoft into its environment before it first runs." : {
       "localizations" : {
         "vi" : {
@@ -1561,12 +1551,12 @@
         }
       }
     },
-    "The installer finished but added no program to the Start menu. Open its folder in Environments to pick the program." : {
+    "The installer finished but added no program to the Start menu. Open its folder in Environments to pick the program. If it said it does not support this version of Windows, it is made for x64 Windows only: look for the program's ARM64 (Windows on Arm) download, which also runs faster here." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trình cài đặt đã chạy xong nhưng không thêm chương trình nào vào Start menu. Mở thư mục của nó trong Môi trường để chọn chương trình."
+            "value" : "Trình cài đặt đã chạy xong nhưng không thêm chương trình nào vào Start menu. Mở thư mục của nó trong Môi trường để chọn chương trình. Nếu nó báo không hỗ trợ phiên bản Windows này, đó là bản chỉ dành cho Windows x64: hãy tải bản ARM64 (Windows on Arm) của chương trình, bản này còn chạy nhanh hơn ở đây."
           }
         }
       }

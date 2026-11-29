@@ -15,8 +15,6 @@ public struct ProgramFacts: Sendable, Equatable {
         case kernelDriver(String)
         /// It draws its window with Microsoft Edge WebView2.
         case webView2
-        /// An Electron app; their windows can stay blank.
-        case electron
         /// It needs .NET Framework, which Wine Mono provides.
         case needsWineMono
         /// It needs the .NET Desktop Runtime (it is framework-dependent).
@@ -33,6 +31,14 @@ public struct ProgramFacts: Sendable, Equatable {
     public var graphics: Set<GraphicsAPI>
     public var installer: InstallerKind?
     public var risks: [Risk]
+    /// It draws with Chromium (Electron, CEF, Chrome). Chromium draws in a GPU
+    /// process of its own into a child of the program's window, and the
+    /// engine's Mac driver shows nothing a child from another process draws:
+    /// the window stays empty unless the GPU work runs in the program's process.
+    public var drawsWithChromium = false
+    /// d3d12.dll is in the import table of the program or of a DLL next to
+    /// it, so the program does not start at all without it (Qt 6 imports it).
+    public var importsD3D12 = false
 
     /// Whether anything known stops it outright.
     public var isBlocked: Bool {
@@ -66,9 +72,11 @@ public enum ProgramInspector {
             version: strings["ProductVersion"] ?? strings["FileVersion"],
             machine: pe.machine,
             isGUI: pe.subsystem != .console,
-            graphics: pe.graphicsAPIs.union(isOwnFolder ? neighbourGraphics(in: folder, siblings: siblings) : []),
+            graphics: pe.graphicsAPIs.union(namedGraphics(in: url)).union(isOwnFolder ? neighbourGraphics(in: folder, siblings: siblings) : []),
             installer: installerKind(pe, strings: strings, fileName: fileName),
-            risks: risks(pe, siblings: siblings, scanNeighbours: isOwnFolder, engineModules: engineModules))
+            risks: risks(pe, siblings: siblings, scanNeighbours: isOwnFolder, engineModules: engineModules),
+            drawsWithChromium: isOwnFolder && isChromium(siblings: siblings),
+            importsD3D12: pe.imports.contains("d3d12.dll") || isOwnFolder && neighbourImports(in: folder, siblings: siblings).contains("d3d12.dll"))
     }
 
     /// Game engines often keep the renderer in a DLL next to the program
@@ -90,6 +98,19 @@ public enum ProgramInspector {
             data.withUnsafeBytes { apis.formUnion(graphicsDLLNames(in: $0)) }
         }
         return apis
+    }
+
+    /// The DLLs that the DLLs next to the program import, delay-loaded ones too.
+    static func neighbourImports(in folder: URL, siblings: [String]) -> Set<String> {
+        let dlls = siblings.filter { !$0.contains("/") && $0.lowercased().hasSuffix(".dll") }.prefix(64)
+        return Set(dlls.flatMap { (try? PEFile(url: folder.appendingPathComponent($0)))?.imports ?? [] })
+    }
+
+    /// The Direct3D and Vulkan DLLs the program names in itself, as engines
+    /// that load them at run time do (Godot imports none of the three it uses).
+    static func namedGraphics(in url: URL) -> Set<GraphicsAPI> {
+        guard let data = try? Data(contentsOf: url, options: .alwaysMapped) else { return [] }
+        return data.withUnsafeBytes { graphicsDLLNames(in: $0) }
     }
 
     /// One pass over the bytes for "d3d9.dll", "d3d10.dll", "d3d10_1.dll",
@@ -159,6 +180,12 @@ public enum ProgramInspector {
 
     // MARK: - Risks
 
+    /// Files every Chromium build has next to its program or one folder down.
+    static func isChromium(siblings: [String]) -> Bool {
+        let markers = ["v8_context_snapshot.bin", "chrome_elf.dll", "libcef.dll", "resources/app.asar", "resources/electron.asar"]
+        return siblings.contains { file in markers.contains { file.lowercased() == $0 || file.lowercased().hasSuffix("/" + $0) } }
+    }
+
     static func risks(_ pe: PEFile, siblings: [String], scanNeighbours: Bool, engineModules: Set<String>) -> [ProgramFacts.Risk] {
         var risks: [ProgramFacts.Risk] = []
         let lower = siblings.map { $0.lowercased() }
@@ -175,9 +202,6 @@ public enum ProgramInspector {
         }
         if pe.imports.contains("webview2loader.dll") || lower.contains(where: { $0.hasSuffix("webview2loader.dll") }) {
             risks.append(.webView2)
-        }
-        if lower.contains("resources/app.asar") || lower.contains("resources/electron.asar") {
-            risks.append(.electron)
         }
         if pe.isDotNet {
             risks.append(.needsWineMono)

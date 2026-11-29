@@ -34,6 +34,13 @@ Rosetta.
   program's compiled shaders are kept for faster first frames, and its page shows their size
   and clears them. A program that draws with Direct3D or Vulkan, also through a DLL next to it as
   game engines do, is marked as a game, so macOS turns on Game Mode when it runs full screen.
+- **Works around what the engine does differently from Windows, by class of program.**
+  Electron and other Chromium apps (Obsidian, Discord, Bitwarden) get their GPU work in their own
+  process, so their window is not left empty; installers built with electron-builder no longer give
+  up on the engine's PowerShell stub; .NET 5 and later read text through Windows' NLS; a program
+  that loads Direct3D 12 by name and can also draw with Direct3D 11 or Vulkan (Godot) is kept off
+  Direct3D 12. An installer made for x64 Windows only gets a pointer to the program's ARM64 build.
+  Each of these was checked on the program that showed it, against CrossOver 26.3 on the same Mac.
 - **Says why something fails.** A run with diagnostics explains the log in plain words (a missing
   DLL, .NET Framework needed, a crash) and installs the fix when there is one: Wine Mono, Wine
   Gecko, the Visual C++ Redistributable or the .NET Desktop Runtime, from their publishers.
@@ -90,7 +97,9 @@ GravityMark at 1600×900 in a window, against the Mac build on Metal (82.6 fps):
 
 - **Kernel-level anti-cheat** (Easy Anti-Cheat, BattlEye, Vanguard and the like) and anything
   else that needs a Windows driver. ExeHarbor says so before the first run.
-- **Many Electron and WebView2 apps** open an empty window.
+- **WebView2 apps** (Yaak, and apps built with Tauri) open an empty window: WebView2 draws in a
+  program of its own, which the switches that fix Electron do not reach. Electron apps that refuse
+  unknown command-line switches (Joplin) say so at start instead of opening.
 - **Programs that need a DLL the engine lacks,** for example `WinSCard.dll` (smart cards).
 - **Some Direct3D 12 programs** do not start: Direct3D 12 is the weakest part of the engine today.
 - **Vulkan is slow and OpenGL may not start.** Vulkan runs on the Mac's GPU through the engine's

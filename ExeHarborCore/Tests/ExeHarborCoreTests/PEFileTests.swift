@@ -124,15 +124,41 @@ struct ProgramInspectorTests {
         #expect(facts.risks.contains(.kernelAntiCheat("Easy Anti-Cheat")))
     }
 
-    @Test func flagsWebView2ElectronAndDotNet() throws {
+    @Test func flagsWebView2ChromiumAndDotNet() throws {
         let web = try write(PEBuilder(delayImports: ["WebView2Loader.dll"]), name: "w.exe", in: temp())
         #expect(ProgramInspector.inspect(web).risks.contains(.webView2))
+        // Chromium is not a risk any more: it gets its GPU in-process (LaunchPlan).
         let electron = try write(PEBuilder(), name: "e.exe", in: temp(), siblings: ["resources/app.asar"])
-        #expect(ProgramInspector.inspect(electron).risks.contains(.electron))
+        #expect(ProgramInspector.inspect(electron).drawsWithChromium)
+        let chrome = try write(PEBuilder(), name: "chrome.exe", in: temp(), siblings: ["146.0.1/chrome_elf.dll"])
+        #expect(ProgramInspector.inspect(chrome).drawsWithChromium)
+        let cef = try write(PEBuilder(), name: "app.exe", in: temp(), siblings: ["libcef.dll"])
+        #expect(ProgramInspector.inspect(cef).drawsWithChromium)
+        #expect(!ProgramInspector.inspect(web).drawsWithChromium)
         let net = try write(PEBuilder(isDotNet: true), name: "n.exe", in: temp())
         #expect(ProgramInspector.inspect(net).risks.contains(.needsWineMono))
         let core = try write(PEBuilder(), name: "c.exe", in: temp(), siblings: ["c.runtimeconfig.json"])
         #expect(ProgramInspector.inspect(core).risks.contains(.needsDotNetRuntime))
+    }
+
+    @Test func findsGraphicsDLLsTheProgramNamesInItself() throws {
+        // Godot loads D3D12 and Vulkan by name and imports neither.
+        let folder = temp()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent("engine.exe")
+        var bytes = Data("MZ....LoadLibraryW D3D12.dll ".utf8)
+        bytes.append(contentsOf: "vulkan-1.dll".utf16.flatMap { [UInt8($0), 0] })
+        try bytes.write(to: url)
+        #expect(ProgramInspector.namedGraphics(in: url) == [.direct3D12, .vulkan])
+    }
+
+    @Test func seesD3D12ImportedByADLLNextToTheProgram() throws {
+        let folder = temp()
+        let qt = try write(PEBuilder(imports: ["KERNEL32.dll", "d3d12.dll", "d3d11.dll"]), name: "Qt6Gui.dll", in: folder)
+        let app = try write(PEBuilder(imports: ["KERNEL32.dll"]), name: "app.exe", in: qt.deletingLastPathComponent())
+        #expect(ProgramInspector.inspect(app).importsD3D12)
+        let alone = try write(PEBuilder(imports: ["KERNEL32.dll"]), name: "alone.exe", in: temp())
+        #expect(!ProgramInspector.inspect(alone).importsD3D12)
     }
 
     @Test func reportsDLLsTheEngineLacksUnlessTheProgramShipsThem() throws {

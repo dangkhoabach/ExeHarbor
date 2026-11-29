@@ -98,7 +98,13 @@ struct AdapterTests {
         #expect(command.environment["WINENCPU"] == nil)
         #expect(command.environment["WINE_COMPATDB"] == nil)
         #expect(command.environment["WINEDLLOVERRIDES"]?.contains("winemenubuilder.exe=d") == true)
-        #expect(command.arguments == ["Z:\\P\\drive_c\\App\\app.exe", "-x"])
+        // The engine's PowerShell stub answers 0 to anything; installers decide better without it.
+        #expect(command.environment["WINEDLLOVERRIDES"]?.contains("powershell.exe=d") == true)
+        // .NET through NLS: the engine's ICU crashes next to Microsoft's Visual C++ runtime.
+        #expect(command.environment["DOTNET_SYSTEM_GLOBALIZATION_USENLS"] == "1")
+        // Through C:, as the program's registry entries and shortcuts name it: a program that compares
+        // its own path with them (single instance, updater, its own libraries) finds the same one.
+        #expect(command.arguments == ["C:\\App\\app.exe", "-x"])
     }
 
     @Test func settingsBecomeVariables() {
@@ -107,6 +113,40 @@ struct AdapterTests {
         #expect(command.environment["WINENCPU"] == "4")
         #expect(command.environment["MTL_HUD_ENABLED"] == "1")
         #expect(command.environment["WINE_COMPATDB"] == "exe=g.exe;d3d9=wined3d;dxgi=wined3d")
+    }
+
+    @Test func chromiumGetsItsGPUInProcess() {
+        var chromium = plan("/P/drive_c/App/Obsidian.exe")
+        chromium.chromiumGPUInProcess = true
+        #expect(adapter.command(for: chromium, prefix: prefix).environment["WINE_COMPATDB"] == "exe=Obsidian.exe;arguments=--in-process-gpu;arguments=--no-sandbox")
+        var squirrel = plan("/P/drive_c/users/me/AppData/Local/Discord/Update.exe")
+        squirrel.arguments = ["--processStart", "Discord.exe"]
+        squirrel.chromiumGPUInProcess = true
+        #expect(adapter.command(for: squirrel, prefix: prefix).environment["WINE_COMPATDB"] == "exe=Discord.exe;arguments=--in-process-gpu;arguments=--no-sandbox")
+        chromium.graphics = .wined3d
+        #expect(adapter.command(for: chromium, prefix: prefix).environment["WINE_COMPATDB"]
+            == "exe=Obsidian.exe;d3d9=wined3d;dxgi=wined3d;arguments=--in-process-gpu;arguments=--no-sandbox")
+    }
+
+    @Test func d3d12IsHiddenFromProgramsThatCanDrawAnotherWay() {
+        var game = plan("/P/drive_c/Godot/godot.exe")
+        game.hidesD3D12 = true
+        #expect(adapter.command(for: game, prefix: prefix).environment["WINE_COMPATDB"] == "exe=godot.exe;dll_overrides=d3d12,d3d12core=")
+        func facts(_ apis: Set<GraphicsAPI>) -> ProgramFacts {
+            ProgramFacts(name: "Game", isGUI: true, graphics: apis, installer: nil, risks: [])
+        }
+        let exe = URL(fileURLWithPath: "/P/drive_c/g.exe")
+        #expect(LaunchPlanner.plan(for: exe, facts: facts([.direct3D12, .vulkan]), rules: []).hidesD3D12)
+        #expect(LaunchPlanner.plan(for: exe, facts: facts([.direct3D12, .direct3D11]), rules: []).hidesD3D12)
+        // Qt 6 imports d3d12.dll: without it the program would not start at all.
+        var qt = facts([.direct3D12, .direct3D11])
+        qt.importsD3D12 = true
+        #expect(!LaunchPlanner.plan(for: exe, facts: qt, rules: []).hidesD3D12)
+        // Only D3D12: hiding it would leave nothing to draw with.
+        #expect(!LaunchPlanner.plan(for: exe, facts: facts([.direct3D12]), rules: []).hidesD3D12)
+        // The user chose Wine's own Direct3D: theirs to decide.
+        #expect(!LaunchPlanner.plan(for: exe, facts: facts([.direct3D12, .direct3D11]), rules: [],
+                                    overrides: UserOverrides(graphics: .wined3d)).hidesD3D12)
     }
 
     @Test func packagesGoThroughMsiexec() {

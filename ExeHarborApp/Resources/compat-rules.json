@@ -128,6 +128,19 @@
       }
     },
     {
+      "id": "telegram-window-server",
+      "match": {
+        "fileName": "Telegram.exe"
+      },
+      "verdict": "broken",
+      "note": "Telegram Desktop's window once made macOS's WindowServer stop while it was being captured (a Stage Manager thumbnail), which ends your session and closes every app. Not run again until the cause is found.",
+      "verified": {
+        "engine": "mach9-0.4.0",
+        "macOS": "27.3",
+        "date": "2026-11-29"
+      }
+    },
+    {
       "id": "battleye",
       "match": {
         "siblingFile": "BattlEye"

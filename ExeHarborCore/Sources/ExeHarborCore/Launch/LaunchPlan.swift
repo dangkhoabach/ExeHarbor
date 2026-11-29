@@ -32,6 +32,12 @@ public struct LaunchPlan: Sendable, Equatable {
     public var cpuCount: Int?
     public var metalHUD: Bool
     public var reasons: [Reason]
+    /// Chromium's GPU work in the program's own process (`--in-process-gpu`),
+    /// so what it draws shows in the window (ProgramFacts.drawsWithChromium).
+    public var chromiumGPUInProcess = false
+    /// d3d12.dll fails to load, so a program that can draw another way does:
+    /// D3D12 is the weakest part of the engine, D3D11 on DXMT its strongest.
+    public var hidesD3D12 = false
 
     public var isInstallerPackage: Bool { executable.pathExtension.lowercased() == "msi" }
 }
@@ -98,6 +104,19 @@ public enum LaunchPlanner {
             reasons.append(.init(setting: "graphics.detected", value: apis, source: .inspection, note: ""))
         }
 
+        // Only from a program that loads it by name and can do without it: one that imports it
+        // (Qt 6) would not start at all.
+        let hidesD3D12 = graphics == .automatic && facts.graphics.contains(.direct3D12) && !facts.importsD3D12
+            && !facts.graphics.isDisjoint(with: [.direct3D11, .direct3D10, .vulkan])
+        if hidesD3D12 {
+            reasons.append(.init(setting: "graphics.d3d12", value: "hidden", source: .inspection,
+                                 note: "it can also draw with Direct3D 11 or Vulkan, which run better on this engine"))
+        }
+        if facts.drawsWithChromium {
+            reasons.append(.init(setting: "arguments", value: "--in-process-gpu --no-sandbox", source: .inspection,
+                                 note: "Chromium: its GPU process draws into a window the Mac driver does not show"))
+        }
+
         return LaunchPlan(
             executable: executable,
             arguments: arguments,
@@ -106,7 +125,9 @@ public enum LaunchPlanner {
             msync: msync,
             cpuCount: cpuCount,
             metalHUD: overrides.metalHUD ?? false,
-            reasons: reasons)
+            reasons: reasons,
+            chromiumGPUInProcess: facts.drawsWithChromium,
+            hidesD3D12: hidesD3D12)
     }
 
 }

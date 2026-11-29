@@ -27,11 +27,18 @@ public struct Mach9Adapter: EngineAdapter {
         env.merge(Self.sessionEnvironment(msync: plan.msync, cpuCount: plan.cpuCount)) { _, new in new }
         if plan.metalHUD { env["MTL_HUD_ENABLED"] = "1" }
         let exeName = plan.executable.lastPathComponent
-        if plan.graphics == .wined3d, !plan.isInstallerPackage {
-            // compatdb.so rule format: one line, matcher then settings.
-            env["WINE_COMPATDB"] = "exe=\(exeName);d3d9=wined3d;dxgi=wined3d"
-        }
-        let program = Self.windowsPath(plan.executable)
+        // compatdb.so rule format: one line, the matcher then the settings. A rule
+        // by name reaches the program also when another process starts it.
+        var settings: [String] = []
+        if plan.graphics == .wined3d, !plan.isInstallerPackage { settings += ["d3d9=wined3d", "dxgi=wined3d"] }
+        if plan.hidesD3D12, !plan.isInstallerPackage { settings.append("dll_overrides=d3d12,d3d12core=") }
+        // No Chromium sandbox either: Wine is no security boundary, and Chromium's ARM64 builds
+        // stop at its checks (Bitwarden's portable build crashes with a breakpoint without it).
+        if plan.chromiumGPUInProcess, !plan.isInstallerPackage { settings += ["arguments=--in-process-gpu", "arguments=--no-sandbox"] }
+        // Squirrel's Update.exe (Discord, Slack…) starts the program it names after --processStart.
+        let target = plan.arguments.firstIndex(of: "--processStart").flatMap { plan.arguments.indices.contains($0 + 1) ? plan.arguments[$0 + 1] : nil }
+        if !settings.isEmpty { env["WINE_COMPATDB"] = (["exe=\(target ?? exeName)"] + settings).joined(separator: ";") }
+        let program = Self.windowsPath(plan.executable, prefix: prefix)
         let arguments = plan.isInstallerPackage ? ["msiexec", "/i", program] + plan.arguments : [program] + plan.arguments
         return LaunchCommand(arguments: arguments, environment: env, workingDirectory: plan.workingDirectory)
     }

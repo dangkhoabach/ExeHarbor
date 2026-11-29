@@ -375,7 +375,7 @@ final class Library {
             let found = await Task.detached { InstalledProgramScanner.scan(prefix: folder, since: started) }.value
             logger.info("shortcuts found after install: \(found.count)")
             if found.isEmpty {
-                errorMessage = String(localized: "The installer finished but added no program to the Start menu. Open its folder in Environments to pick the program.", bundle: AppLocale.bundle)
+                errorMessage = String(localized: "The installer finished but added no program to the Start menu. Open its folder in Environments to pick the program. If it said it does not support this version of Windows, it is made for x64 Windows only: look for the program's ARM64 (Windows on Arm) download, which also runs faster here.", bundle: AppLocale.bundle)
                 return
             }
             for item in found {

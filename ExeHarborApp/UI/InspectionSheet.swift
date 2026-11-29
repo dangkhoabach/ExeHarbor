@@ -107,8 +107,6 @@ struct RiskRow: View {
             Text("It comes with a Windows driver (\(file)). Drivers do not run here; the parts that need it will fail.")
         case .webView2:
             Text("It draws its window with Microsoft Edge WebView2, which often shows an empty window here.")
-        case .electron:
-            Text("It is an Electron app. Some of them show an empty window here.")
         case .needsWineMono:
             Text("It needs .NET Framework: ExeHarbor installs Wine Mono into its environment before it first runs (about 80 MB).")
         case .needsDotNetRuntime:
