@@ -567,7 +567,9 @@ final class Library {
         }
         let plan = plan(for: program)
         let log = storage.logs.appendingPathComponent("\(program.id.uuidString).log")
-        try? FileManager.default.removeItem(at: log)
+        // Emptied, not removed: a program already running (Steam opens once) and what it started
+        // keep writing to this file, and the Performance Overlay reads their frame times there.
+        try? FileHandle(forWritingTo: log).truncate(atOffset: 0)
         do {
             guard let shortcut = try makeShortcut(for: program, plan: plan, diagnostic: diagnostic) else { return }
             try ServerKeeper(layout: engine).ensureRunning(

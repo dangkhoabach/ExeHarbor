@@ -92,13 +92,18 @@ final class PerformanceOverlay {
     }
 
     private func tick() {
-        guard let gamePID, let sensors, let window = Self.largestWindow(of: gamePID) else { return panel.orderOut(nil) }
+        guard let gamePID, let sensors, let found = Self.largestWindow(of: gamePID) else { return panel.orderOut(nil) }
+        let (window, layer) = found
         model.sample = sensors.sample()
         readFrameRate(of: gamePID)
         model.isRow = AppSettings.overlayIsRow
         model.opacity = AppSettings.overlayOpacity
         guard let content = panel.contentView else { return }
         let fillsScreen = NSScreen.screens.contains { $0.frame.size == window.size }
+        // Above the game: a full-screen game that captures the display sits above the shield macOS
+        // puts over it (2147483630 over 2147483628 for GTA V), one under the highest level there is.
+        panel.level = NSWindow.Level(rawValue: min(max(layer, Int(CGShieldingWindowLevel())) + 1,
+                                                   Int(CGWindowLevelForKey(.maximumWindow))))
         panel.setFrame(Self.frame(of: content.fittingSize, at: AppSettings.overlayPosition, in: window,
                                   titleBar: fillsScreen ? 0 : Self.titleBar, mainHeight: NSScreen.screens.first?.frame.height ?? 0),
                        display: true)
@@ -161,17 +166,18 @@ final class PerformanceOverlay {
         return !withoutHUD.contains(name) && image.hasPrefix(folder.lowercased() + "\\")
     }
 
-    /// The process's largest window on screen; owner and bounds of other
-    /// apps' windows need no Screen Recording permission.
-    private static func largestWindow(of pid: pid_t) -> CGRect? {
+    /// The process's largest window on screen and its level, at any level: a full-screen game that
+    /// captures the display is far above the normal one. Owner, level and bounds of other apps'
+    /// windows need no Screen Recording permission.
+    private static func largestWindow(of pid: pid_t) -> (CGRect, Int)? {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        return windows.compactMap { window -> CGRect? in
-            guard window[kCGWindowOwnerPID as String] as? pid_t == pid, window[kCGWindowLayer as String] as? Int == 0,
-                  let bounds = window[kCGWindowBounds as String] as? NSDictionary else { return nil }
-            return CGRect(dictionaryRepresentation: bounds)
+        return windows.compactMap { window -> (CGRect, Int)? in
+            guard window[kCGWindowOwnerPID as String] as? pid_t == pid, let layer = window[kCGWindowLayer as String] as? Int,
+                  let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+                  let rect = CGRect(dictionaryRepresentation: bounds), rect.width >= 200, rect.height >= 150 else { return nil }
+            return (rect, layer)
         }
-        .filter { $0.width >= 200 && $0.height >= 150 }
-        .max { $0.width * $0.height < $1.width * $1.height }
+        .max { $0.0.width * $0.0.height < $1.0.width * $1.0.height }
     }
 
     private func makePanel() -> NSPanel {
@@ -182,8 +188,6 @@ final class PerformanceOverlay {
         panel.ignoresMouseEvents = true
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
-        // Above the shield a game that changes the display mode puts over every display.
-        panel.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()) + 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.contentView = NSHostingView(rootView: OverlayView(model: model)
             .environment(\.locale, AppLocale.selected.locale))

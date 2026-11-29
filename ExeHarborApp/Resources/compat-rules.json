@@ -95,7 +95,8 @@
     {
       "id": "gta5-legacy-story-mode",
       "match": {
-        "steamAppID": 271590
+        "steamAppID": 271590,
+        "productName": "Rockstar Games Launcher Redirector"
       },
       "verdict": "issues",
       "set": {

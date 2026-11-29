@@ -13,9 +13,11 @@ public struct CompatRule: Sendable, Codable, Equatable {
         public var sha256: String?
         /// A file or folder next to the program, relative, e.g. `EasyAntiCheat/EasyAntiCheat_EOS.sys`.
         public var siblingFile: String?
-        /// A game Steam starts, by its app id: the rule reaches every process
-        /// of that game through Steam's rules file (`steamRules`), never a
-        /// program the user opens.
+        /// A game Steam starts, by its app id: the rule reaches the game's
+        /// processes through Steam's rules file (`steamRules`), never a
+        /// program the user opens. Its `productName` names the one program
+        /// it is for: every process the game starts holds the id, its
+        /// launcher's service too.
         public var steamAppID: Int?
     }
 
@@ -113,8 +115,11 @@ public struct CompatDatabase: Sendable {
     /// process by the app id Steam gives it.
     public var steamRules: String {
         rules.compactMap { rule -> String? in
-            guard let id = rule.match.steamAppID, let arguments = rule.set?.arguments, !arguments.isEmpty else { return nil }
-            return (["exe=steam:\(id)"] + arguments.map { "arguments=\($0)" }).joined(separator: ";")
+            // Arguments for every process of the game would reach programs that do not take them
+            // (the Rockstar Games Launcher's service stops at -nobattleye), so only with a product.
+            guard let id = rule.match.steamAppID, let product = rule.match.productName,
+                  let arguments = rule.set?.arguments, !arguments.isEmpty else { return nil }
+            return (["exe=steam:\(id)", "product=\(product)"] + arguments.map { "arguments=\($0)" }).joined(separator: ";")
         }.joined(separator: "\n")
     }
 

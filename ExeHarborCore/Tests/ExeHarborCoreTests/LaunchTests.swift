@@ -44,8 +44,12 @@ struct CompatTests {
         #expect(db.rules(for: setup).map(\.verdict) == [.broken])
         #expect(db.rules(for: ProgramIdentity(fileName: "NeoG.exe")).map(\.verdict) == [.broken])
         #expect(db.rules(for: ProgramIdentity(fileName: "Setup.exe", productName: "NeoG")).isEmpty)
-        // GTA V Legacy, by Steam app id: Story Mode without BattlEye, in Steam's rules file only.
-        #expect(db.steamRules.split(separator: "\n").contains("exe=steam:271590;arguments=-nobattleye"))
+        // GTA V Legacy, by Steam app id: Story Mode without BattlEye, in Steam's rules file only, and only
+        // for PlayGTAV.exe, the program Steam starts: the launcher's service holds the id too and stops at it.
+        #expect(db.steamRules.split(separator: "\n").contains("exe=steam:271590;product=Rockstar Games Launcher Redirector;arguments=-nobattleye"))
+        let unnamed = CompatDatabase(rules: [CompatRule(id: "x", match: .init(steamAppID: 1), verdict: .issues,
+                                                        set: .init(arguments: ["-x"]), note: "")])
+        #expect(unnamed.steamRules.isEmpty)
         #expect(db.rules(for: ProgramIdentity(fileName: "GTA5.exe")).isEmpty)
     }
 }
