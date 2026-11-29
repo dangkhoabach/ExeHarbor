@@ -28,8 +28,8 @@ Rosetta.
   installed into its environment before its first run.
 - **Settings that come from measurements.** ⌘ works as Ctrl, the hardware x86 memory ordering of
   Apple silicon, msync, an environment kept up for a minute after its last program so the next
-  start is about twice as fast. Each program can override the Direct3D implementation, msync, the
-  cores it sees and the Metal HUD; each environment can draw at Retina resolution for programs
+  start is about twice as fast. Each program can override the Direct3D implementation, msync and the
+  cores it sees; each environment can draw at Retina resolution for programs
   that handle high DPI (off by default: programs that don't would come out at half size). A
   program's compiled shaders are kept for faster first frames, and its page shows their size
   and clears them. A program that draws with Direct3D or Vulkan, also through a DLL next to it as
@@ -47,6 +47,14 @@ Rosetta.
 - **Measures itself.** A Performance page runs 7-Zip's benchmark as the Mac build, as a Windows
   ARM64 program and as a Windows x64 program, and keeps how long each program takes to show its
   first window.
+- **Extensions, off until you add them.** The first is the Performance Overlay: while a game
+  that has it on is in front (every Steam game when Steam has it), one panel in a corner shows its
+  frame rate and the processor, graphics, memory, chip temperature and fans, read on the Mac
+  without administrator rights. The frame rate is the game's own: Apple's Metal HUD, made
+  invisible, writes each frame's time to the program's log, where ExeHarbor reads it. The corner,
+  a row or column layout and the opacity are set on the Extensions page, with a preview.
+  Extensions come inside the app and its updates: code downloaded on its own could not be
+  notarized without a Developer ID.
 - **English and Vietnamese,** light, dark or system appearance, a menu bar panel with what runs
   and what you ran last, Sparkle updates.
 

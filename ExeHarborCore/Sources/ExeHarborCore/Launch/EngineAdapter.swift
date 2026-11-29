@@ -25,7 +25,8 @@ public struct Mach9Adapter: EngineAdapter {
         // Read only where the wineserver session starts (msync, CPU count):
         // ServerKeeper starts the session with the same values.
         env.merge(Self.sessionEnvironment(msync: plan.msync, cpuCount: plan.cpuCount)) { _, new in new }
-        if plan.metalHUD { env["MTL_HUD_ENABLED"] = "1" }
+        // The Performance Overlay's frame rate: the HUD invisible, its frame times in the log.
+        if plan.metalHUD { env.merge(FrameLog.environment) { _, new in new } }
         let exeName = plan.executable.lastPathComponent
         // compatdb.so rule format: one line, the matcher then the settings. A rule
         // by name reaches the program also when another process starts it.

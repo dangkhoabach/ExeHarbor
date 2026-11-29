@@ -70,6 +70,7 @@ struct ContentView: View {
         case .running: RunningView()
         case .environments: EnvironmentsView()
         case .performance: PerformanceView()
+        case .extensions: ExtensionsView()
         case .engine: EngineView()
         case .settings: SettingsView()
         }

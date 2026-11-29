@@ -14,6 +14,21 @@ enum AppSettings {
         UserDefaults.standard.object(forKey: keepServerKey) as? Int ?? 60
     }
 
+    // The Performance Overlay.
+    static let overlayPositionKey = "overlay.position"
+    static let overlayIsRowKey = "overlay.isRow"
+    static let overlayOpacityKey = "overlay.opacity"
+
+    static var overlayPosition: OverlayPosition {
+        UserDefaults.standard.string(forKey: overlayPositionKey).flatMap(OverlayPosition.init) ?? .topLeft
+    }
+
+    /// One row across by default: it covers less of the game than a column.
+    static var overlayIsRow: Bool { UserDefaults.standard.object(forKey: overlayIsRowKey) as? Bool ?? true }
+
+    /// Of the background; the numbers stay white.
+    static var overlayOpacity: Double { UserDefaults.standard.object(forKey: overlayOpacityKey) as? Double ?? 0.5 }
+
     /// Retina stays off: on, windows of programs that ignore DPI come out at half size.
     static func newEnvironmentOptions() -> EnvironmentOptions {
         let defaults = UserDefaults.standard

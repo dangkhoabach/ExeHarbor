@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ThemePreference.apply()
         StatusBarController.shared.start()
         Library.shared.start()
+        AppExtension.allCases.forEach { $0.apply() }
         _ = AppUpdater.shared   // starts Sparkle's scheduled check (the controller is lazy)
         DispatchQueue.main.async { WindowPresenter.showMainWindow() }
     }

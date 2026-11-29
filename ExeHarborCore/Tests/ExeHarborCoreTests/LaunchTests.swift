@@ -118,6 +118,18 @@ struct AdapterTests {
         #expect(command.environment["WINE_COMPATDB"] == "exe=g.exe;d3d9=wined3d;dxgi=wined3d")
     }
 
+    @Test func theOverlayGetsFrameTimesOnlyWhereItIsOn() {
+        var game = plan("/Games/g.exe", hud: true)
+        let env = adapter.command(for: game, prefix: prefix).environment
+        // The HUD invisible, its frame times on stderr, which the program's Mac app sends to its log.
+        #expect(env["MTL_HUD_ENABLED"] == "1")
+        #expect(env["MTL_HUD_OPACITY"] == "0")
+        #expect(env["MTL_HUD_LOG_ENABLED"] == "1")
+        #expect(env["MTL_LOG_TO_STDERR"] == "1")
+        game.metalHUD = false
+        #expect(adapter.command(for: game, prefix: prefix).environment.keys.contains { $0.hasPrefix("MTL_") } == false)
+    }
+
     @Test func chromiumGetsItsGPUInProcess() {
         var chromium = plan("/P/drive_c/App/Obsidian.exe")
         chromium.chromiumGPUInProcess = true

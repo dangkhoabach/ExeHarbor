@@ -132,6 +132,7 @@ struct ProgramDetailView: View {
     @State private var name = ""
     @State private var argumentsText = ""
     @State private var shaderBytes: Int64 = 0
+    @AppStorage(AppExtension.performanceOverlay.key) private var overlayAdded = false
 
     init(program: ProgramRecord) { self.program = program }
 
@@ -173,7 +174,9 @@ struct ProgramDetailView: View {
                     Text("All").tag(Int?.none)
                     ForEach([1, 2, 4, 6, 8], id: \.self) { Text(verbatim: "\($0)").tag(Int?.some($0)) }
                 }
-                Toggle("Show the Metal HUD (frame rate)", isOn: overrideBinding(\.metalHUD, default: false))
+                if overlayAdded {
+                    Toggle("Show the Performance Overlay (frame rate, CPU, GPU, temperature)", isOn: overrideBinding(\.metalHUD, default: false))
+                }
                 TextField("Arguments", text: $argumentsText)
                     .onSubmit {
                         var overrides = program.overrides

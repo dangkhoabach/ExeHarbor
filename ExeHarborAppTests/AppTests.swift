@@ -52,4 +52,24 @@ struct AppTests {
             #expect(catalog.localizedString(forKey: key, value: "MISSING", table: nil) != "MISSING", "\(key)")
         }
     }
+
+    @Test func overlayGoesWithTheProgramsWhoseOverlayIsOn() {
+        let steam = "C:\\Program Files (x86)\\Steam"
+        // A Steam game is in Steam's folder and inherits its frame times.
+        #expect(PerformanceOverlay.isInFolder(image: "C:\\Program Files (x86)\\Steam\\steamapps\\common\\GTAV\\GTA5.exe", folder: steam))
+        // Steam's web helper does not: the engine takes the HUD off it.
+        #expect(!PerformanceOverlay.isInFolder(image: "C:\\Program Files (x86)\\Steam\\bin\\cef\\cef.win64\\steamwebhelper.exe", folder: steam))
+        #expect(!PerformanceOverlay.isInFolder(image: "C:\\Program Files\\Notepad++\\notepad++.exe", folder: steam))
+        #expect(!PerformanceOverlay.isInFolder(image: "C:\\Program Files (x86)\\SteamTools\\x.exe", folder: steam))
+    }
+
+    @Test func panelSitsInTheCornerItWasPut() {
+        // A 1000×600 window at (100, 50) with a title bar, on a main display 1200 points high.
+        let window = CGRect(x: 100, y: 50, width: 1000, height: 600), size = CGSize(width: 400, height: 30)
+        let topRight = PerformanceOverlay.frame(of: size, at: .topRight, in: window, titleBar: 28, mainHeight: 1200)
+        #expect(topRight == NSRect(x: 1100 - 12 - 400, y: 1200 - (50 + 28 + 12) - 30, width: 400, height: 30))
+        let bottomLeft = PerformanceOverlay.frame(of: size, at: .bottomLeft, in: window, titleBar: 0, mainHeight: 1200)
+        #expect(bottomLeft == NSRect(x: 112, y: 1200 - (650 - 12), width: 400, height: 30))
+    }
 }
+

@@ -101,6 +101,16 @@
         }
       }
     },
+    "A column" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một cột"
+          }
+        }
+      }
+    },
     "A program starts about twice as fast while its environment is still up." : {
       "localizations" : {
         "vi" : {
@@ -127,6 +137,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Giới thiệu ExeHarbor"
+          }
+        }
+      }
+    },
+    "Add" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm"
           }
         }
       }
@@ -187,6 +207,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đo hiệu năng"
+          }
+        }
+      }
+    },
+    "Bottom left" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dưới trái"
+          }
+        }
+      }
+    },
+    "Bottom right" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dưới phải"
           }
         }
       }
@@ -541,6 +581,36 @@
         }
       }
     },
+    "Extensions" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiện ích mở rộng"
+          }
+        }
+      }
+    },
+    "Extensions come with ExeHarbor and its updates, and stay off until you add them." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiện ích mở rộng đi kèm ExeHarbor và các bản cập nhật của nó, và tắt cho đến khi bạn thêm."
+          }
+        }
+      }
+    },
+    "Fans" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quạt"
+          }
+        }
+      }
+    },
     "Fast synchronization (msync)" : {
       "localizations" : {
         "vi" : {
@@ -871,6 +941,16 @@
         }
       }
     },
+    "Look" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiểu hiển thị"
+          }
+        }
+      }
+    },
     "Low Power Mode is on: the Mac slows its processor and graphics, and games run slower." : {
       "localizations" : {
         "vi" : {
@@ -1001,12 +1081,42 @@
         }
       }
     },
+    "off" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tắt"
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
+          }
+        }
+      }
+    },
+    "One row" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một hàng"
+          }
+        }
+      }
+    },
+    "Opacity" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Độ đậm"
           }
         }
       }
@@ -1041,6 +1151,16 @@
         }
       }
     },
+    "Panel" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bảng thông số"
+          }
+        }
+      }
+    },
     "Percent of the Mac build. Higher is better." : {
       "localizations" : {
         "vi" : {
@@ -1057,6 +1177,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hiệu năng"
+          }
+        }
+      }
+    },
+    "Performance Overlay" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lớp phủ hiệu năng"
+          }
+        }
+      }
+    },
+    "Position" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vị trí"
           }
         }
       }
@@ -1197,6 +1337,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tải lại log"
+          }
+        }
+      }
+    },
+    "Remove" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gỡ"
           }
         }
       }
@@ -1371,12 +1521,12 @@
         }
       }
     },
-    "Show the Metal HUD (frame rate)" : {
+    "Show the Performance Overlay (frame rate, CPU, GPU, temperature)" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hiện Metal HUD (số khung hình)"
+            "value" : "Hiện Lớp phủ hiệu năng (số khung hình, CPU, GPU, nhiệt độ)"
           }
         }
       }
@@ -1571,6 +1721,16 @@
         }
       }
     },
+    "The preview has this Mac's numbers and the screen's refresh rate. In a game the frame rate is the game's own, read while it runs; a game gets the overlay the next time it starts (for Steam games, quit Steam and start it again)." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản xem trước dùng số đo thật của máy và tần số quét của màn hình. Trong game, số khung hình là của chính game, đọc trong lúc chạy; game có lớp phủ từ lần chạy sau (với game Steam, thoát Steam rồi mở lại)."
+          }
+        }
+      }
+    },
     "The server answered %@." : {
       "localizations" : {
         "vi" : {
@@ -1601,6 +1761,26 @@
         }
       }
     },
+    "Top left" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trên trái"
+          }
+        }
+      }
+    },
+    "Top right" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trên phải"
+          }
+        }
+      }
+    },
     "Troubleshooting" : {
       "localizations" : {
         "vi" : {
@@ -1617,6 +1797,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thử lại"
+          }
+        }
+      }
+    },
+    "Turn it on in a game's page, or in Steam's page for every Steam game. Everything is read on this Mac, without administrator rights, and sent nowhere. ExeHarbor has to be open; in the menu bar is enough." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bật nó trong trang của một game, hoặc trong trang của Steam cho mọi game Steam. Mọi số liệu được đọc trên máy Mac này, không cần quyền quản trị, và không gửi đi đâu. ExeHarbor phải đang mở; chỉ ở thanh menu cũng được."
           }
         }
       }
@@ -1667,6 +1857,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chào mừng đến với ExeHarbor"
+          }
+        }
+      }
+    },
+    "While a game is in front, one bar in a corner of it shows the frame rate, the processor, the graphics, the memory, the chip's temperature and the fans. Where it sits and how it looks is set below, with a preview." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khi một game đang ở trước, một thanh ở góc game cho biết số khung hình, bộ xử lý, đồ hoạ, bộ nhớ, nhiệt độ chip và quạt. Vị trí và kiểu của nó chỉnh ở bên dưới, có xem trước."
           }
         }
       }

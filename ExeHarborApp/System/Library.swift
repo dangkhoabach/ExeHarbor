@@ -516,6 +516,8 @@ final class Library {
                                        companyName: facts.company, version: facts.version, folder: program.executable.deletingLastPathComponent())
         var plan = LaunchPlanner.plan(for: program.executable, facts: facts, rules: compat.rules(for: identity), overrides: program.overrides)
         if program.overrides.arguments == nil, !program.arguments.isEmpty { plan.arguments = program.arguments }
+        // The frame times (an invisible Metal HUD) belong to the Performance Overlay extension.
+        if !AppExtension.performanceOverlay.isAdded { plan.metalHUD = false }
         // Steam: the rules for the games it starts, by app id, in a file the engine reads.
         if identity.fileName.lowercased() == "steam.exe", facts.company?.hasPrefix("Valve") == true {
             let file = storage.root.appendingPathComponent("steam-rules.conf")
@@ -666,8 +668,10 @@ final class Library {
         NSRunningApplication(processIdentifier: item.id)?.terminate()
     }
 
+    /// Without the Performance Overlay's frame times, a line a second.
     func log(of program: ProgramRecord) -> String {
-        (try? String(contentsOf: storage.logs.appendingPathComponent("\(program.id.uuidString).log"), encoding: .utf8)) ?? ""
+        let text = (try? String(contentsOf: storage.logs.appendingPathComponent("\(program.id.uuidString).log"), encoding: .utf8)) ?? ""
+        return text.split(separator: "\n", omittingEmptySubsequences: false).filter { !$0.contains(FrameLog.marker) }.joined(separator: "\n")
     }
 
     // MARK: - Components
