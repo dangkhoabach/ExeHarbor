@@ -101,6 +101,33 @@
       "note": "Easy Anti-Cheat needs a Windows kernel driver, which cannot run on macOS."
     },
     {
+      "id": "neog-installer-webview2",
+      "match": {
+        "productName": "NeoG",
+        "companyName": "NeoG Platform"
+      },
+      "verdict": "broken",
+      "note": "NeoG draws its window with WebView2, packed inside the program: the engine shows it as an empty dark panel.",
+      "verified": {
+        "engine": "mach9-0.4.0",
+        "macOS": "27.3",
+        "date": "2026-11-29"
+      }
+    },
+    {
+      "id": "neog-webview2",
+      "match": {
+        "fileName": "NeoG.exe"
+      },
+      "verdict": "broken",
+      "note": "NeoG draws its window with WebView2, packed inside the program: the engine shows it as an empty dark panel.",
+      "verified": {
+        "engine": "mach9-0.4.0",
+        "macOS": "27.3",
+        "date": "2026-11-29"
+      }
+    },
+    {
       "id": "battleye",
       "match": {
         "siblingFile": "BattlEye"

@@ -92,6 +92,83 @@ public struct EnvironmentStore: Sendable {
         try fm.moveItem(at: building, to: templateURL)
     }
 
+    /// What Windows has out of the box and the engine does not, which every
+    /// environment gets so programs that take it for granted do not stop:
+    /// Microsoft's Visual C++ runtime (x64 and x86), .NET Framework (as Wine
+    /// Mono, with its assemblies in the runtime directory as on Windows) and
+    /// type libraries that COM clients such as comtypes can read.
+    public enum Baseline: String, CaseIterable, Sendable {
+        case visualCpp, dotNetFramework, frameworkDirectory, typeLibraries
+
+        public var displayName: String {
+            switch self {
+            case .visualCpp: Component.vcRedist.displayName
+            case .dotNetFramework: Component.wineMono.displayName
+            case .frameworkDirectory: ".NET Framework assemblies"
+            case .typeLibraries: "COM type libraries"
+            }
+        }
+
+        func isPresent(in prefix: URL) -> Bool {
+            switch self {
+            case .visualCpp: Component.vcRedist.isInstalled(in: prefix)
+            case .dotNetFramework: Component.wineMono.isInstalled(in: prefix)
+            case .frameworkDirectory: FrameworkDirectory.isFilled(in: prefix)
+            case .typeLibraries: TypeLibRepair.isApplied(in: prefix)
+            }
+        }
+    }
+
+    /// What an environment still lacks of the baseline, in the order to add it.
+    public static func missingBaseline(in prefix: URL) -> [Baseline] {
+        Baseline.allCases.filter { !$0.isPresent(in: prefix) }
+    }
+
+    /// Adds what is missing; the environment's wineserver must not be running.
+    /// `step` names each part before it starts; `progress` is the whole, 0 to 1.
+    public func addBaseline(to prefix: URL, step: @escaping @Sendable (Baseline) -> Void,
+                            progress: @escaping @Sendable (Double) -> Void) async throws {
+        let missing = Self.missingBaseline(in: prefix)
+        for (index, part) in missing.enumerated() {
+            step(part)
+            let scale = { @Sendable (f: Double) in progress((Double(index) + f) / Double(missing.count)) }
+            let log = storage.logs.appendingPathComponent("baseline-\(part.rawValue).log")
+            switch part {
+            case .visualCpp: try await ComponentInstaller.install(.vcRedist, into: prefix, engine: engine, log: log, progress: scale)
+            case .dotNetFramework: try await ComponentInstaller.install(.wineMono, into: prefix, engine: engine, log: log, progress: scale)
+            case .frameworkDirectory: try FrameworkDirectory.fill(prefix)
+            case .typeLibraries: try await TypeLibRepair.apply(to: prefix, engine: engine)
+            }
+            progress(Double(index + 1) / Double(missing.count))
+        }
+    }
+
+    public var isTemplateUpToDate: Bool { Self.missingBaseline(in: templateURL).isEmpty }
+
+    /// Brings the template up to the baseline once, so every environment made
+    /// after it starts with it. Done on a clone that replaces the template only
+    /// once it worked; environments already made are their own clones and are
+    /// brought up to it before their next run.
+    public func upgradeTemplate(step: @escaping @Sendable (Baseline) -> Void,
+                                progress: @escaping @Sendable (Double) -> Void) async throws {
+        guard isTemplateReady, !isTemplateUpToDate else { return }
+        let fm = FileManager.default
+        let building = storage.templates.appendingPathComponent(".upgrading-\(descriptor.folderName)")
+        let old = storage.templates.appendingPathComponent(".old-\(descriptor.folderName)")
+        try? fm.removeItem(at: building)
+        try? fm.removeItem(at: old)
+        try Self.clone(templateURL, to: building)
+        do {
+            try await addBaseline(to: building, step: step, progress: progress)
+        } catch {
+            try? fm.removeItem(at: building)
+            throw error
+        }
+        try fm.moveItem(at: templateURL, to: old)
+        try fm.moveItem(at: building, to: templateURL)
+        try? fm.removeItem(at: old)
+    }
+
     /// A new environment: an APFS clone of the template, then its options.
     public func create(id: UUID = UUID(), options: EnvironmentOptions) async throws -> URL {
         try await prepareTemplate()
@@ -128,15 +205,21 @@ public struct EnvironmentStore: Sendable {
         "LogPixels"=dword:\(options.retina ? "000000c0" : "00000060")
 
         """
-        let file = prefix.appendingPathComponent("drive_c/exeharbor-options.reg")
-        try reg.write(to: file, atomically: true, encoding: .utf8)
-        defer { try? FileManager.default.removeItem(at: file) }
-        let env = Self.baseEnvironment(prefix: prefix)
-        let result = try await ProcessRunner.run(engine.wine, ["regedit", "/S", "C:\\exeharbor-options.reg"], environment: env)
-        _ = try await ProcessRunner.run(engine.wineserver, ["-w"], environment: env)
-        guard result.status == 0 else { throw EngineInstaller.Failure.unpack("regedit failed: \(result.output.suffix(300))") }
+        try await Self.importRegistry(reg, into: prefix, engine: engine)
         try UserFolders.set(shared: options.sharesUserFolders, in: prefix)
         try JSONEncoder().encode(options).write(to: prefix.appendingPathComponent(".exeharbor-options.json"))
+    }
+
+    /// Imports a .reg text into the environment through a short Wine session;
+    /// its wineserver must not be running.
+    static func importRegistry(_ reg: String, into prefix: URL, engine: EngineLayout) async throws {
+        let file = prefix.appendingPathComponent("drive_c/exeharbor-import.reg")
+        try reg.write(to: file, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let env = baseEnvironment(prefix: prefix)
+        let result = try await ProcessRunner.run(engine.wine, ["regedit", "/S", "C:\\exeharbor-import.reg"], environment: env)
+        _ = try await ProcessRunner.run(engine.wineserver, ["-w"], environment: env)
+        guard result.status == 0 else { throw EngineInstaller.Failure.unpack("regedit failed: \(result.output.suffix(300))") }
     }
 
     public static func options(of prefix: URL) -> EnvironmentOptions {

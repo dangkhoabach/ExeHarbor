@@ -40,8 +40,11 @@ public enum Component: String, Sendable, CaseIterable, Codable, Identifiable {
         case .wineGecko:
             [AddOn.wineGecko64, AddOn.wineGecko32].map { Download(url: $0.url, sha256: $0.sha256, arguments: ["/qn"], runsThroughMsiexec: true) }
         case .vcRedist:
+            // The latest supported release. Older ones (aka.ms/vs/17 is 14.44)
+            // are older than the engine's own msvcp140 (14.51), so Windows
+            // Installer keeps the engine's file and installs nothing over it.
             ["x64", "x86"].map {
-                Download(url: URL(string: "https://aka.ms/vs/17/release/vc_redist.\($0).exe")!, sha256: nil,
+                Download(url: URL(string: "https://aka.ms/vc14/vc_redist.\($0).exe")!, sha256: nil,
                          arguments: ["/install", "/quiet", "/norestart"], runsThroughMsiexec: false)
             }
         case .dotNetDesktop8, .dotNetDesktop9, .dotNetDesktop10:
@@ -88,9 +91,13 @@ public enum Component: String, Sendable, CaseIterable, Codable, Identifiable {
         case .wineGecko: return fm.fileExists(atPath: driveC.appendingPathComponent("windows/system32/gecko").path)
         // Wine ships its own msvcp140 and vcruntime140 and writes the
         // VC\Runtimes registry keys itself, so neither says anything. MFC comes
-        // only with the Redistributable.
+        // only with the Redistributable, and both halves are needed: on ARM64
+        // the x64 package installs the ARM64 one only (a program's own x64
+        // installer often does that alone), and 32-bit programs use the x86 one.
         case .vcRedist:
-            return fm.fileExists(atPath: driveC.appendingPathComponent("windows/system32/mfc140u.dll").path)
+            return ["system32", "syswow64"].allSatisfy {
+                fm.fileExists(atPath: driveC.appendingPathComponent("windows/\($0)/mfc140u.dll").path)
+            }
         case .dotNetDesktop8, .dotNetDesktop9, .dotNetDesktop10:
             let shared = driveC.appendingPathComponent("Program Files/dotnet/shared/Microsoft.WindowsDesktop.App")
             let major = dotNetChannel!.split(separator: ".").first.map(String.init) ?? ""
@@ -105,6 +112,17 @@ public enum Component: String, Sendable, CaseIterable, Codable, Identifiable {
         let dll = name.lowercased()
         return ["mfc1", "mfcm1", "vcamp1", "msvcp14", "vcruntime14", "concrt14", "vccorlib14", "vcomp14"].contains { dll.hasPrefix($0) }
     }
+
+    /// The Redistributable's DLLs that the engine also has a version of. They
+    /// load as native, then built-in, once Microsoft's are installed (as
+    /// winetricks does for vcrun2022): an installer that checks the runtime
+    /// reads Microsoft's version then, not Wine's, which has none for
+    /// vcruntime140. Wine gives a 32-bit process its own built-in when it
+    /// reads an ARM64 DLL in Sysnative.
+    public static let vcRuntimeOverrides = [
+        "concrt140", "msvcp140", "msvcp140_1", "msvcp140_2", "msvcp140_atomic_wait", "msvcp140_codecvt_ids",
+        "vcamp140", "vccorlib140", "vcomp140", "vcruntime140", "vcruntime140_1",
+    ]
 
     /// What a program needs before it can start, from what its file says.
     public static func required(by facts: ProgramFacts, executable: URL) -> [Component] {
@@ -155,6 +173,19 @@ public enum ComponentInstaller {
                 throw Failure.installerFailed(component.displayName, result.status)
             }
             progress(Double(index + 1) / Double(downloads.count))
+        }
+        if component == .wineMono {
+            try FrameworkDirectory.fill(prefix)
+        }
+        if component == .vcRedist {
+            let overrides = Component.vcRuntimeOverrides.map { "\"\($0)\"=\"native,builtin\"" }.joined(separator: "\n")
+            try await EnvironmentStore.importRegistry("""
+            Windows Registry Editor Version 5.00
+
+            [HKEY_CURRENT_USER\\Software\\Wine\\DllOverrides]
+            \(overrides)
+
+            """, into: prefix, engine: engine)
         }
     }
 

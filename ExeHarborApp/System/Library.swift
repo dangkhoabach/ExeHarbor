@@ -41,9 +41,28 @@ final class Library {
     private(set) var programs: [ProgramRecord] = []
     private(set) var environments: [EnvironmentRecord] = []
     private(set) var running: [Running] = []
-    var inspection: Inspection?
+    var inspection: Inspection? {
+        didSet {
+            // The next file's card once this one closes, after the sheet has gone.
+            guard inspection == nil, !pendingInspections.isEmpty else { return }
+            Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                if inspection == nil, !pendingInspections.isEmpty { inspection = pendingInspections.removeFirst() }
+            }
+        }
+    }
+    /// Files opened while a card was showing, each waiting for its own.
+    private var pendingInspections: [Inspection] = []
     /// Files opened before the engine was ready, run once it is.
     private var queuedFiles: [URL] = []
+    /// The baseline going into the template; new environments wait for it.
+    private var runtimesTask: Task<Void, Never>?
+    /// Environments given their one try at the baseline this session, and
+    /// those still at it, which a launch waits for.
+    private var baselineTried: Set<UUID> = []
+    private var baselineRunning: [UUID: Task<Void, Never>] = [:]
+    private var environmentsSwept = false
+    private var baselinePart: String?
     /// Long work in progress, shown as a banner ("Installing Notepad++…").
     private(set) var activity: String?
     var errorMessage: String?
@@ -109,6 +128,7 @@ final class Library {
         engineModules = layout.moduleNames()
         guard let store, !store.isTemplateReady else {
             engineState = .ready
+            addRuntimesToTemplate()
             runQueuedFiles()
             return
         }
@@ -117,10 +137,73 @@ final class Library {
             do {
                 try await store.prepareTemplate()
                 engineState = .ready
+                addRuntimesToTemplate()
                 runQueuedFiles()
             } catch {
                 engineState = .failed(ErrorText.describe(error))
             }
+        }
+    }
+
+    /// Once per template, in the background. Offline it is tried again at the
+    /// next start; meanwhile each environment gets what it lacks before it runs.
+    private func addRuntimesToTemplate() {
+        guard let store, store.isTemplateReady else { return }
+        if !store.isTemplateUpToDate, runtimesTask == nil {
+            runtimesTask = Task {
+                do {
+                    try await store.upgradeTemplate(step: Self.announce, progress: Self.announce)
+                    logger.info("template brought up to the baseline")
+                } catch {
+                    logger.error("template baseline failed: \(String(describing: error), privacy: .public)")
+                }
+                activity = nil
+            }
+        }
+        // A program's shortcut in the Dock or Spotlight starts the engine
+        // without the app, so an environment only used that way would never
+        // get the baseline before a run: every idle one gets it here, in turn.
+        guard !environmentsSwept else { return }
+        environmentsSwept = true
+        Task {
+            await runtimesTask?.value
+            for environment in environments { await bringUpToBaseline(environment.id) }
+        }
+    }
+
+    /// The baseline in an environment made before it, or while it could not
+    /// be downloaded: once per environment and session, while nothing in it runs.
+    private func bringUpToBaseline(_ environmentID: UUID) async {
+        if let task = baselineRunning[environmentID] { return await task.value }
+        let folder = prefix(of: environmentID)
+        guard let store, !baselineTried.contains(environmentID), !EnvironmentStore.missingBaseline(in: folder).isEmpty,
+              !isRunning(environmentID) else { return }
+        baselineTried.insert(environmentID)
+        let task = Task {
+            do {
+                try await store.addBaseline(to: folder, step: Self.announce, progress: Self.announce)
+                logger.info("environment brought up to the baseline")
+            } catch {
+                logger.error("environment baseline failed: \(String(describing: error), privacy: .public)")
+            }
+            activity = nil
+            baselineRunning[environmentID] = nil
+        }
+        baselineRunning[environmentID] = task
+        await task.value
+    }
+
+    private nonisolated static func announce(_ part: EnvironmentStore.Baseline) {
+        Task { @MainActor in
+            Library.shared.baselinePart = part.displayName
+            Library.shared.activity = String(localized: "Installing \(part.displayName)…", bundle: AppLocale.bundle)
+        }
+    }
+
+    private nonisolated static func announce(_ fraction: Double) {
+        Task { @MainActor in
+            guard let name = Library.shared.baselinePart, Library.shared.activity != nil else { return }
+            Library.shared.activity = String(localized: "Installing \(name)… \(Int(fraction * 100))%", bundle: AppLocale.bundle)
         }
     }
 
@@ -148,7 +231,12 @@ final class Library {
         let facts = ProgramInspector.inspect(target, engineModules: engineModules)
         let identity = ProgramIdentity(fileName: target.lastPathComponent, productName: facts.name,
                                        companyName: facts.company, version: facts.version, folder: target.deletingLastPathComponent())
-        inspection = Inspection(url: target, facts: facts, rules: compat.rules(for: identity))
+        let card = Inspection(url: target, facts: facts, rules: compat.rules(for: identity))
+        if inspection == nil {
+            inspection = card
+        } else if inspection?.url != target, !pendingInspections.contains(where: { $0.url == target }) {
+            pendingInspections.append(card)
+        }
         WindowPresenter.showMainWindow()
     }
 
@@ -181,14 +269,26 @@ final class Library {
 
     // MARK: - Environments
 
+    /// The one being made: two files opened together, before there is a
+    /// default environment, both wait for it instead of making one each.
+    private var defaultEnvironmentTask: Task<EnvironmentRecord?, Never>?
+
     func defaultEnvironment() async -> EnvironmentRecord? {
         if let existing = environments.first(where: \.isDefault) { return existing }
-        return await createEnvironment(name: String(localized: "Default", bundle: AppLocale.bundle), isDefault: true,
-                                       options: AppSettings.newEnvironmentOptions())
+        if let pending = defaultEnvironmentTask { return await pending.value }
+        let task = Task {
+            await createEnvironment(name: String(localized: "Default", bundle: AppLocale.bundle), isDefault: true,
+                                    options: AppSettings.newEnvironmentOptions())
+        }
+        defaultEnvironmentTask = task
+        let record = await task.value
+        defaultEnvironmentTask = nil
+        return record
     }
 
     func createEnvironment(name: String, isDefault: Bool, options: EnvironmentOptions) async -> EnvironmentRecord? {
         guard let store else { return nil }
+        await runtimesTask?.value
         let record = EnvironmentRecord(name: name, engine: descriptor.folderName, isDefault: isDefault)
         activity = String(localized: "Preparing \(name)…", bundle: AppLocale.bundle)
         defer { activity = nil }
@@ -243,6 +343,7 @@ final class Library {
         guard let engine, let environment = await createEnvironment(
             name: inspection.facts.name, isDefault: false, options: AppSettings.newEnvironmentOptions()) else { return }
         let folder = prefix(of: environment.id)
+        await bringUpToBaseline(environment.id)
         let started = Date().addingTimeInterval(-2)
         activity = String(localized: "Installing \(inspection.facts.name)…", bundle: AppLocale.bundle)
         defer { activity = nil }
@@ -250,11 +351,23 @@ final class Library {
         let command = Mach9Adapter(layout: engine).command(for: plan, prefix: folder)
         let installLog = storage.logs.appendingPathComponent("install-\(environment.id.uuidString).log")
         do {
-            let loader = try namedLoader(String(localized: "\(inspection.facts.name) Setup", bundle: AppLocale.bundle), engine: engine)
+            let bundle = try installerApp(for: inspection, environment: environment, command: command, log: installLog)
+            // Started apart, so the environment's server is not one of the
+            // installer's own processes (as for a program's shortcut).
+            try ServerKeeper(layout: engine).ensureRunning(
+                prefix: folder, msync: plan.msync, cpuCount: plan.cpuCount, seconds: AppSettings.keepServerSeconds,
+                log: storage.logs.appendingPathComponent("server-\(environment.id.uuidString).log"))
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.createsNewApplicationInstance = true
+            configuration.activates = true
+            let app = try await NSWorkspace.shared.openApplication(at: bundle, configuration: configuration)
             logger.info("installer started: \(inspection.url.lastPathComponent, privacy: .public)")
-            let result = try await ProcessRunner.run(loader, command.arguments, environment: command.environment,
-                                                     currentDirectory: command.workingDirectory, log: installLog)
-            logger.info("installer ended with status \(result.status)")
+            // The process itself: Launch Services counts the app as running
+            // while anything it started still runs (the program an installer
+            // opens on its last page), so isTerminated stays false.
+            let pid = app.processIdentifier
+            while kill(pid, 0) == 0 { try? await Task.sleep(for: .milliseconds(500)) }
+            logger.info("installer ended")
             // Some installers leave a helper or start what they installed; give them a moment.
             try? await Task.sleep(for: .seconds(3))
             logger.info("scanning for installed programs")
@@ -262,9 +375,7 @@ final class Library {
             let found = await Task.detached { InstalledProgramScanner.scan(prefix: folder, since: started) }.value
             logger.info("shortcuts found after install: \(found.count)")
             if found.isEmpty {
-                errorMessage = result.status == 0
-                    ? String(localized: "The installer finished but added no program to the Start menu. Open its folder in Environments to pick the program.", bundle: AppLocale.bundle)
-                    : String(localized: "The installer stopped with status \(result.status). Its log is in Environments.", bundle: AppLocale.bundle)
+                errorMessage = String(localized: "The installer finished but added no program to the Start menu. Open its folder in Environments to pick the program.", bundle: AppLocale.bundle)
                 return
             }
             for item in found {
@@ -286,16 +397,32 @@ final class Library {
 
     static let threeD: Set<GraphicsAPI> = [.direct3D8, .direct3D9, .direct3D10, .direct3D11, .direct3D12, .vulkan, .openGL]
 
-    /// A symlink to the engine's loader named after what runs, so the Dock
-    /// shows that name for a process ExeHarbor starts itself.
-    private func namedLoader(_ name: String, engine: EngineLayout) throws -> URL {
+    /// The installer as a small Mac app like a program's shortcut, opened
+    /// through Launch Services so the Dock shows "<name> Setup" with the
+    /// installer's icon. The engine's loader names any process it starts
+    /// itself after its own bundle ("wine"), so a window an installer opens
+    /// from a second process of its own (Inno Setup's) still shows that.
+    private func installerApp(for inspection: Inspection, environment: EnvironmentRecord,
+                              command: LaunchCommand, log: URL) throws -> URL {
+        guard let engine, let launcherStub = Bundle.main.url(forResource: "ExeHarborLauncher", withExtension: nil) else {
+            throw EngineInstaller.Failure.unpack("ExeHarborLauncher is missing from the app")
+        }
         let folder = storage.root.appendingPathComponent("Launchers", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let clean = name.replacingOccurrences(of: "/", with: "-")
-        let link = folder.appendingPathComponent(clean)
-        try? FileManager.default.removeItem(at: link)
-        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: engine.loaderExecutable)
-        return link
+        // Installers that ended, once nothing they started runs (the Dock
+        // keeps their icon until then), and the symlinks earlier versions left.
+        for item in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] {
+            let id = Bundle(url: item)?.bundleIdentifier
+            if item.pathExtension != "app" || id.map({ NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty }) ?? true {
+                try? FileManager.default.removeItem(at: item)
+            }
+        }
+        return try ShortcutAppBuilder.build(
+            .init(programID: environment.id,
+                  name: String(localized: "\(inspection.facts.name) Setup", bundle: AppLocale.bundle),
+                  iconICO: (try? PEFile(url: inspection.url))?.iconData(), isGame: false,
+                  launchConfig: LaunchConfig.text(command, log: log)),
+            launcher: launcherStub, loader: engine.loaderExecutable, folder: folder)
     }
 
     // MARK: - Library
@@ -393,6 +520,15 @@ final class Library {
         }
         guard FileManager.default.fileExists(atPath: program.executablePath) else {
             errorMessage = String(localized: "\(program.name) is no longer at \(program.executablePath).", bundle: AppLocale.bundle)
+            return
+        }
+        if !requirementsTried, baselineRunning[program.environmentID] != nil
+            || !baselineTried.contains(program.environmentID)
+            && !EnvironmentStore.missingBaseline(in: prefix(of: program.environmentID)).isEmpty {
+            Task {
+                await bringUpToBaseline(program.environmentID)
+                launch(program, diagnostic: diagnostic)
+            }
             return
         }
         // With the engine's modules, so a DLL only a component brings (MFC) is seen.

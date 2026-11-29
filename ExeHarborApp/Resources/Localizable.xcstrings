@@ -1571,16 +1571,6 @@
         }
       }
     },
-    "The installer stopped with status %d. Its log is in Environments." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trình cài đặt dừng với mã %d. Log của nó nằm trong Môi trường."
-          }
-        }
-      }
-    },
     "The Mac is not connected to the internet, or the server cannot be reached. Try again once it is; a download continues where it stopped." : {
       "localizations" : {
         "vi" : {

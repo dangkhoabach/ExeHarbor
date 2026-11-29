@@ -34,7 +34,11 @@ struct ContentView: View {
                 }
             }
             .id(selection)
-            .safeAreaInset(edge: .top, spacing: 0) { ActivityBanner() }
+            // The whole column, not the page's own size: a page in a
+            // NavigationStack is only as tall as its content, which put the
+            // banner (then a safe-area inset) in the middle of the window.
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .bottom) { ActivityBanner() }
         }
         .frame(minWidth: 820, minHeight: 540)
         .onAppear { sidebarFocused = true }
@@ -72,21 +76,30 @@ struct ContentView: View {
     }
 }
 
-/// Long work in progress, over the top of the page.
+/// Long work in progress, floating at the bottom of the page.
 struct ActivityBanner: View {
     private var library = Library.shared
 
     var body: some View {
-        if let activity = library.activity {
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text(verbatim: activity).lineLimit(1)
-                Spacer()
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(.bar)
+        // Animated here only: on the page, it would animate the toolbar too.
+        VStack {
+            if let activity = library.activity { banner(activity) }
         }
+        .animation(.snappy, value: library.activity)
+    }
+
+    private func banner(_ activity: String) -> some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small)
+            Text(verbatim: activity).lineLimit(1).truncationMode(.middle)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .glassEffect(.regular, in: .capsule)
+        .padding(.horizontal, 24)
+        .padding(.bottom, 16)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .accessibilityElement(children: .combine)
     }
 }
 

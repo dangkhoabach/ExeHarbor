@@ -192,8 +192,22 @@ struct StorageTests {
         try Data().write(to: system32.appendingPathComponent("vcruntime140.dll"))
         try "[Software\\\\Microsoft\\\\VisualStudio\\\\14.0\\\\VC\\\\Runtimes\\\\x64]".write(to: prefix.appendingPathComponent("system.reg"), atomically: true, encoding: .utf8)
         #expect(!Component.vcRedist.isInstalled(in: prefix))
+        // What a program's own x64 installer leaves on ARM64: the ARM64 half only.
         try Data().write(to: system32.appendingPathComponent("mfc140u.dll"))
+        #expect(!Component.vcRedist.isInstalled(in: prefix))
+        let syswow64 = prefix.appendingPathComponent("drive_c/windows/syswow64")
+        try FileManager.default.createDirectory(at: syswow64, withIntermediateDirectories: true)
+        try Data().write(to: syswow64.appendingPathComponent("mfc140u.dll"))
         #expect(Component.vcRedist.isInstalled(in: prefix))
+    }
+
+    @Test func visualCppComesFromTheLatestRelease() {
+        // aka.ms/vs/17 serves 14.44, older than the engine's own msvcp140.
+        #expect(Component.vcRedist.downloads.map(\.url.absoluteString) == [
+            "https://aka.ms/vc14/vc_redist.x64.exe", "https://aka.ms/vc14/vc_redist.x86.exe",
+        ])
+        #expect(Component.vcRuntimeOverrides.contains("vcruntime140"))
+        #expect(!Component.vcRuntimeOverrides.contains("mfc140u"))  // the engine has none
     }
 
     @Test func dotNetRuntimeFromRuntimeConfig() throws {

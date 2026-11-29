@@ -39,6 +39,11 @@ struct CompatTests {
         let db = try CompatDatabase(json: Data(contentsOf: url))
         #expect(!db.rules.isEmpty)
         #expect(db.rules.allSatisfy { $0.verified != nil || $0.verdict == .broken })
+        // NeoG's installer (named by its version information) and the program it installs.
+        let setup = ProgramIdentity(fileName: "NeoG_Setup_3.0.93.exe", productName: "NeoG", companyName: "NeoG Platform")
+        #expect(db.rules(for: setup).map(\.verdict) == [.broken])
+        #expect(db.rules(for: ProgramIdentity(fileName: "NeoG.exe")).map(\.verdict) == [.broken])
+        #expect(db.rules(for: ProgramIdentity(fileName: "Setup.exe", productName: "NeoG")).isEmpty)
     }
 }
 

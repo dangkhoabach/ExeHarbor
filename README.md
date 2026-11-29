@@ -19,6 +19,10 @@ Rosetta.
   environment and what it puts in the Start menu becomes your programs. The Windows desktop stays
   inside the environment, so installers never drop shortcuts on your Mac's Desktop. A new
   environment takes under a second and almost no disk: it is a copy-on-write clone of a template.
+  The template has what Windows has out of the box and the engine lacks: Microsoft's Visual C++
+  runtime (x64 and x86), .NET Framework as Wine Mono with its assemblies where Windows keeps them,
+  and COM type libraries that Python's comtypes and pywinauto can load. Environments made before
+  get them the next time ExeHarbor opens.
 - **What a program needs, before it fails.** A .NET Framework program gets Wine Mono, a .NET
   program the .NET Desktop Runtime, and a program built on MFC the Visual C++ Redistributable,
   installed into its environment before its first run.
@@ -93,6 +97,9 @@ GravityMark at 1600×900 in a window, against the Mac build on Metal (82.6 fps):
   KosmicKrisp driver, at a fraction of the speed of Direct3D 11; pick a program's Direct3D renderer
   when it offers one.
 - The windows are Windows windows: their buttons, menus and dialogs look like Windows.
+- **A window from a process the program starts itself shows "wine" in the Dock,** not the
+  program's name: the engine names those processes after its own loader. Inno Setup installers
+  open their window that way, as do programs an installer opens on its last page.
 - A program runs with your user's rights. Wine is not a sandbox: run only what you trust.
 - When a program opens your Documents or Downloads, macOS asks for permission in that program's
   name, as for any Mac app. ExeHarbor itself never reads those folders.
