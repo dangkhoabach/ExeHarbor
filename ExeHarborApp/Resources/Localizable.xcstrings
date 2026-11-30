@@ -1261,6 +1261,16 @@
         }
       }
     },
+    "PlayStation controllers as PlayStation (for Steam Input and games that support them; other games then don't see them)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tay cầm PlayStation nhận là PlayStation (cho Steam Input và game hỗ trợ; khi đó các game khác không thấy tay cầm)"
+          }
+        }
+      }
+    },
     "Position" : {
       "localizations" : {
         "vi" : {

@@ -41,11 +41,28 @@ public struct EnvironmentOptions: Sendable, Equatable, Codable {
     /// drop their shortcuts there, and the Mac's Desktop is a folder macOS asks
     /// permission for.
     public var sharesUserFolders = true
+    /// PlayStation controllers reach programs as themselves (raw HID: Steam
+    /// Input, games with PlayStation support) instead of as Xbox controllers,
+    /// which every XInput game sees (`PlayStationControllers`).
+    public var playStationControllersRaw = false
 
-    public init(commandIsControl: Bool = true, retina: Bool = false, sharesUserFolders: Bool = true) {
+    public init(commandIsControl: Bool = true, retina: Bool = false, sharesUserFolders: Bool = true,
+                playStationControllersRaw: Bool = false) {
         self.commandIsControl = commandIsControl
         self.retina = retina
         self.sharesUserFolders = sharesUserFolders
+        self.playStationControllersRaw = playStationControllersRaw
+    }
+
+    /// Options saved before a setting existed keep the others and take its default.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = EnvironmentOptions()
+        commandIsControl = try container.decodeIfPresent(Bool.self, forKey: .commandIsControl) ?? defaults.commandIsControl
+        retina = try container.decodeIfPresent(Bool.self, forKey: .retina) ?? defaults.retina
+        sharesUserFolders = try container.decodeIfPresent(Bool.self, forKey: .sharesUserFolders) ?? defaults.sharesUserFolders
+        playStationControllersRaw = try container.decodeIfPresent(Bool.self, forKey: .playStationControllersRaw)
+            ?? defaults.playStationControllersRaw
     }
 }
 
@@ -96,10 +113,11 @@ public struct EnvironmentStore: Sendable {
     /// environment gets so programs that take it for granted do not stop:
     /// Microsoft's Visual C++ runtime (x64 and x86), .NET Framework (as Wine
     /// Mono, with its assemblies in the runtime directory as on Windows), type
-    /// libraries that COM clients such as comtypes can read, and Mac fonts for
-    /// Chinese, Japanese and Korean text.
+    /// libraries that COM clients such as comtypes can read, Mac fonts for
+    /// Chinese, Japanese and Korean text, and PlayStation controllers that
+    /// XInput games see.
     public enum Baseline: String, CaseIterable, Sendable {
-        case visualCpp, dotNetFramework, frameworkDirectory, typeLibraries, asianFonts
+        case visualCpp, dotNetFramework, frameworkDirectory, typeLibraries, asianFonts, playStationControllers
 
         public var displayName: String {
             switch self {
@@ -108,6 +126,7 @@ public struct EnvironmentStore: Sendable {
             case .frameworkDirectory: ".NET Framework assemblies"
             case .typeLibraries: "COM type libraries"
             case .asianFonts: "fonts for Asian languages"
+            case .playStationControllers: "PlayStation controller support"
             }
         }
 
@@ -118,6 +137,7 @@ public struct EnvironmentStore: Sendable {
             case .frameworkDirectory: FrameworkDirectory.isFilled(in: prefix)
             case .typeLibraries: TypeLibRepair.isApplied(in: prefix)
             case .asianFonts: FontReplacements.isApplied(in: prefix)
+            case .playStationControllers: PlayStationControllers.isApplied(in: prefix)
             }
         }
     }
@@ -142,6 +162,7 @@ public struct EnvironmentStore: Sendable {
             case .frameworkDirectory: try FrameworkDirectory.fill(prefix)
             case .typeLibraries: try await TypeLibRepair.apply(to: prefix, engine: engine)
             case .asianFonts: try await FontReplacements.apply(to: prefix, engine: engine)
+            case .playStationControllers: try await PlayStationControllers.apply(to: prefix, engine: engine)
             }
             progress(Double(index + 1) / Double(missing.count))
         }
@@ -208,8 +229,9 @@ public struct EnvironmentStore: Sendable {
         [HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Hardware Profiles\\Current\\Software\\Fonts]
         "LogPixels"=dword:\(options.retina ? "000000c0" : "00000060")
 
-        """
+        """ + PlayStationControllers.registry(raw: options.playStationControllersRaw)
         try await Self.importRegistry(reg, into: prefix, engine: engine)
+        PlayStationControllers.markApplied(in: prefix)
         try UserFolders.set(shared: options.sharesUserFolders, in: prefix)
         try JSONEncoder().encode(options).write(to: prefix.appendingPathComponent(".exeharbor-options.json"))
     }
@@ -242,7 +264,10 @@ public struct EnvironmentStore: Sendable {
                 // .NET 5 and later reads text through Windows' NLS instead of ICU: the engine's
                 // icu.dll crashes in a 64-bit process once Microsoft's Visual C++ runtime is
                 // installed (the baseline), and NLS is what Wine implements in full.
-                "DOTNET_SYSTEM_GLOBALIZATION_USENLS": "1"]
+                "DOTNET_SYSTEM_GLOBALIZATION_USENLS": "1",
+                // Wine reads controllers through SDL in winedevice.exe, which is never the app in
+                // front; without this SDL drops every button press and stick move it gets.
+                "SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS": "1"]
     }
 }
 

@@ -44,6 +44,11 @@ Rosetta.
   An Unreal Engine game, Steam's too, starts with Direct3D 11: its Direct3D 12 renderer shows a
   black window on the engine (checked on Lyra, Unreal Engine 5.2). A program's page can still pick
   Direct3D 11 or 12.
+- **Game controllers.** The engine reads controllers through SDL in a background process, and
+  SDL now passes their input on there. A DualShock 4 or DualSense comes through as an Xbox
+  controller, so every game that reads XInput sees it (checked with a DualShock 4 over Bluetooth:
+  every button, both sticks and both triggers); an environment can give it back as a PlayStation
+  controller, for Steam Input and games with PlayStation support of their own.
 - **Says why something fails.** A run with diagnostics explains the log in plain words (a missing
   DLL, .NET Framework needed, a crash) and installs the fix when there is one: Wine Mono, Wine
   Gecko, the Visual C++ Redistributable or the .NET Desktop Runtime, from their publishers.

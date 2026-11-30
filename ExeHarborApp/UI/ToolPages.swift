@@ -114,6 +114,8 @@ private struct EnvironmentSection: View {
             Toggle("⌘ works as Ctrl (⌘C, ⌘V, ⌘S)", isOn: optionBinding(\.commandIsControl))
             Toggle("Retina (sharper, for programs that handle high DPI; slower 3D)", isOn: optionBinding(\.retina))
             Toggle("Use my Documents, Downloads, Music, Pictures and Movies", isOn: optionBinding(\.sharesUserFolders))
+            Toggle("PlayStation controllers as PlayStation (for Steam Input and games that support them; other games then don't see them)",
+                   isOn: optionBinding(\.playStationControllersRaw))
             HStack {
                 Button { pickProgram() } label: { Label("Run a Program from It…", systemImage: "play") }
                 Button { NSWorkspace.shared.open(prefix.appendingPathComponent("drive_c")) } label: {
