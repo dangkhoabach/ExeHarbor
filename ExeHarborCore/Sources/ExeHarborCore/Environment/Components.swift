@@ -9,6 +9,8 @@ public enum Component: String, Sendable, CaseIterable, Codable, Identifiable {
     case wineGecko
     case vcRedist
     case dotNetDesktop8, dotNetDesktop9, dotNetDesktop10
+    /// For programs built for ARM64: their app host loads only an ARM64 runtime.
+    case dotNetDesktop8ARM64, dotNetDesktop9ARM64, dotNetDesktop10ARM64
 
     public var id: String { rawValue }
 
@@ -20,6 +22,9 @@ public enum Component: String, Sendable, CaseIterable, Codable, Identifiable {
         case .dotNetDesktop8: ".NET Desktop Runtime 8"
         case .dotNetDesktop9: ".NET Desktop Runtime 9"
         case .dotNetDesktop10: ".NET Desktop Runtime 10"
+        case .dotNetDesktop8ARM64: ".NET Desktop Runtime 8 (ARM64)"
+        case .dotNetDesktop9ARM64: ".NET Desktop Runtime 9 (ARM64)"
+        case .dotNetDesktop10ARM64: ".NET Desktop Runtime 10 (ARM64)"
         }
     }
 
@@ -47,24 +52,34 @@ public enum Component: String, Sendable, CaseIterable, Codable, Identifiable {
                 Download(url: URL(string: "https://aka.ms/vc14/vc_redist.\($0).exe")!, sha256: nil,
                          arguments: ["/install", "/quiet", "/norestart"], runsThroughMsiexec: false)
             }
-        case .dotNetDesktop8, .dotNetDesktop9, .dotNetDesktop10:
-            [Download(url: URL(string: "https://aka.ms/dotnet/\(dotNetChannel!)/windowsdesktop-runtime-win-x64.exe")!, sha256: nil,
+        case .dotNetDesktop8, .dotNetDesktop9, .dotNetDesktop10,
+             .dotNetDesktop8ARM64, .dotNetDesktop9ARM64, .dotNetDesktop10ARM64:
+            [Download(url: URL(string: "https://aka.ms/dotnet/\(dotNetChannel!)/windowsdesktop-runtime-win-\(dotNetMachine == .arm64 ? "arm64" : "x64").exe")!, sha256: nil,
                       arguments: ["/install", "/quiet", "/norestart"], runsThroughMsiexec: false)]
         }
     }
 
     var dotNetChannel: String? {
         switch self {
-        case .dotNetDesktop8: "8.0"
-        case .dotNetDesktop9: "9.0"
-        case .dotNetDesktop10: "10.0"
+        case .dotNetDesktop8, .dotNetDesktop8ARM64: "8.0"
+        case .dotNetDesktop9, .dotNetDesktop9ARM64: "9.0"
+        case .dotNetDesktop10, .dotNetDesktop10ARM64: "10.0"
+        default: nil
+        }
+    }
+
+    var dotNetMachine: PEFile.Machine? {
+        switch self {
+        case .dotNetDesktop8, .dotNetDesktop9, .dotNetDesktop10: .x64
+        case .dotNetDesktop8ARM64, .dotNetDesktop9ARM64, .dotNetDesktop10ARM64: .arm64
         default: nil
         }
     }
 
     /// The .NET Desktop Runtime a framework-dependent program asks for in
-    /// its `<name>.runtimeconfig.json`.
+    /// its `<name>.runtimeconfig.json`, for the architecture it is built for.
     public static func dotNetRuntime(for executable: URL) -> Component? {
+        let arm64 = (try? PEFile(url: executable))?.machine == .arm64
         let config = executable.deletingPathExtension().appendingPathExtension("runtimeconfig.json")
         guard let data = try? Data(contentsOf: config),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -73,9 +88,9 @@ public enum Component: String, Sendable, CaseIterable, Codable, Identifiable {
         for framework in frameworks {
             guard let version = framework["version"] as? String, let major = version.split(separator: ".").first else { continue }
             switch major {
-            case "8": return .dotNetDesktop8
-            case "9": return .dotNetDesktop9
-            case "10": return .dotNetDesktop10
+            case "8": return arm64 ? .dotNetDesktop8ARM64 : .dotNetDesktop8
+            case "9": return arm64 ? .dotNetDesktop9ARM64 : .dotNetDesktop9
+            case "10": return arm64 ? .dotNetDesktop10ARM64 : .dotNetDesktop10
             default: continue
             }
         }
@@ -98,10 +113,16 @@ public enum Component: String, Sendable, CaseIterable, Codable, Identifiable {
             return ["system32", "syswow64"].allSatisfy {
                 fm.fileExists(atPath: driveC.appendingPathComponent("windows/\($0)/mfc140u.dll").path)
             }
-        case .dotNetDesktop8, .dotNetDesktop9, .dotNetDesktop10:
-            let shared = driveC.appendingPathComponent("Program Files/dotnet/shared/Microsoft.WindowsDesktop.App")
+        // Under the engine the x64 and the ARM64 runtime both install into
+        // Program Files\dotnet (Windows on ARM puts x64 in dotnet\x64), so
+        // the one there counts only if it is built for the same machine.
+        case .dotNetDesktop8, .dotNetDesktop9, .dotNetDesktop10,
+             .dotNetDesktop8ARM64, .dotNetDesktop9ARM64, .dotNetDesktop10ARM64:
+            let dotnet = driveC.appendingPathComponent("Program Files/dotnet")
+            let shared = dotnet.appendingPathComponent("shared/Microsoft.WindowsDesktop.App")
             let major = dotNetChannel!.split(separator: ".").first.map(String.init) ?? ""
-            return ((try? fm.contentsOfDirectory(atPath: shared.path)) ?? []).contains { $0.hasPrefix(major + ".") }
+            return (try? PEFile(url: dotnet.appendingPathComponent("dotnet.exe")))?.machine == dotNetMachine
+                && ((try? fm.contentsOfDirectory(atPath: shared.path)) ?? []).contains { $0.hasPrefix(major + ".") }
         }
     }
 

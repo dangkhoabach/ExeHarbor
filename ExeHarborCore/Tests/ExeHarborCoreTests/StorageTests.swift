@@ -218,6 +218,25 @@ struct StorageTests {
         try Data(#"{"runtimeOptions":{"framework":{"name":"Microsoft.WindowsDesktop.App","version":"8.0.0"}}}"#.utf8)
             .write(to: folder.appendingPathComponent("app.runtimeconfig.json"))
         #expect(Component.dotNetRuntime(for: exe) == .dotNetDesktop8)
+        try PEBuilder(machine: 0xAA64).build().write(to: exe)
+        #expect(Component.dotNetRuntime(for: exe) == .dotNetDesktop8ARM64)
+    }
+
+    /// Both runtimes install into Program Files\dotnet under the engine: the
+    /// one there counts only for programs built for its machine.
+    @Test func dotNetRuntimeIsInstalledForItsMachineOnly() throws {
+        let prefix = FileManager.default.temporaryDirectory.appendingPathComponent("eh-\(UUID().uuidString)")
+        let dotnet = prefix.appendingPathComponent("drive_c/Program Files/dotnet")
+        try FileManager.default.createDirectory(at: dotnet.appendingPathComponent("shared/Microsoft.WindowsDesktop.App/10.0.15"),
+                                                withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: prefix) }
+        try PEBuilder(machine: 0x8664).build().write(to: dotnet.appendingPathComponent("dotnet.exe"))
+        #expect(Component.dotNetDesktop10.isInstalled(in: prefix))
+        #expect(!Component.dotNetDesktop10ARM64.isInstalled(in: prefix))
+        #expect(!Component.dotNetDesktop8.isInstalled(in: prefix))
+        try PEBuilder(machine: 0xAA64).build().write(to: dotnet.appendingPathComponent("dotnet.exe"))
+        #expect(Component.dotNetDesktop10ARM64.isInstalled(in: prefix))
+        #expect(!Component.dotNetDesktop10.isInstalled(in: prefix))
     }
 
     /// A real download reports its progress as it goes (the async URLSession
