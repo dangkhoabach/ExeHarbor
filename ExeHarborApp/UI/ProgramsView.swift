@@ -156,6 +156,11 @@ struct ProgramDetailView: View {
     private var environment: EnvironmentRecord? { library.environments.first { $0.id == program.environmentID } }
     private var launches: [LaunchRecord] { (try? library.database?.launches(of: program.id)) ?? [] }
     private var findings: [LogFinding] { LogExplainer.findings(in: log) }
+    /// A 3D program, or Steam, which starts games.
+    private var drawsGames: Bool {
+        !program.graphicsAPIs.isDisjoint(with: Library.threeD)
+            || program.executable.lastPathComponent.lowercased() == "steam.exe" && program.company?.hasPrefix("Valve") == true
+    }
 
     var body: some View {
         Form {
@@ -182,6 +187,10 @@ struct ProgramDetailView: View {
                     Label("Low Power Mode is on: the Mac slows its processor and graphics, and games run slower.", systemImage: "battery.25percent")
                         .foregroundStyle(.orange)
                 }
+                if drawsGames, let display = DisplayState.shared.demanding.first {
+                    Label("An external display is driven at \(display.pixelWidth)×\(display.pixelHeight) pixels at \(Int(display.refreshRate.rounded())) Hz. With a game running, macOS has restarted (kernel panic) at such loads: set it to 1920×1080 at 120 Hz or lower, without HiDPI, or play on the built-in display. In the game, Windowed Borderless keeps the display's mode as it is.", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                }
                 Picker("Direct3D", selection: overrideBinding(\.graphics, default: .automatic)) {
                     Text("Automatic (Metal)").tag(GraphicsBackend.automatic)
                     Text("Direct3D 11 (DXMT, fastest)").tag(GraphicsBackend.direct3D11)
@@ -192,6 +201,10 @@ struct ProgramDetailView: View {
                 Picker("Processor cores reported", selection: overrideBinding(\.cpuCount, default: nil)) {
                     Text("All").tag(Int?.none)
                     ForEach([1, 2, 4, 6, 8], id: \.self) { Text(verbatim: "\($0)").tag(Int?.some($0)) }
+                }
+                Picker("Frame rate limit", selection: overrideBinding(\.maxFrameRate, default: nil)) {
+                    Text("Off").tag(Int?.none)
+                    ForEach([30, 40, 60, 85, 120], id: \.self) { Text(verbatim: "\($0) fps").tag(Int?.some($0)) }
                 }
                 if overlayAdded {
                     Toggle("Show the Performance Overlay (frame rate, CPU, GPU, temperature)", isOn: overrideBinding(\.metalHUD, default: false))
@@ -208,6 +221,8 @@ struct ProgramDetailView: View {
                         Text(verbatim: GraphicsNames.list(program.graphicsAPIs))
                     }
                 }
+                Text("The frame rate limit applies to Direct3D 10 and 11 and should divide the display's refresh rate: 60 or 40 at 120 Hz, 85 at 170 Hz. For Steam it applies to the games Steam starts.")
+                    .font(.caption).foregroundStyle(.secondary)
                 Text("Settings apply the next time it starts. msync and the core count apply when its environment starts anew.")
                     .font(.caption).foregroundStyle(.secondary)
             }

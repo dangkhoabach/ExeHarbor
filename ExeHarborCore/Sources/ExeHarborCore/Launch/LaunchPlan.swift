@@ -33,6 +33,8 @@ public struct LaunchPlan: Sendable, Equatable {
     /// 7-Zip 23% slower and single-threaded code no faster.
     public var cpuCount: Int?
     public var metalHUD: Bool
+    /// Frames per second DXMT paces presentation to (D3D10/11); nil leaves the display's rate.
+    public var maxFrameRate: Int?
     public var reasons: [Reason]
     /// Chromium's GPU work in the program's own process (`--in-process-gpu`),
     /// so what it draws shows in the window (ProgramFacts.drawsWithChromium).
@@ -57,14 +59,16 @@ public struct UserOverrides: Sendable, Equatable, Codable {
     public var cpuCount: Int?
     public var metalHUD: Bool?
     public var arguments: [String]?
+    public var maxFrameRate: Int?
 
     public init(graphics: GraphicsBackend? = nil, msync: Bool? = nil, cpuCount: Int? = nil,
-                metalHUD: Bool? = nil, arguments: [String]? = nil) {
+                metalHUD: Bool? = nil, arguments: [String]? = nil, maxFrameRate: Int? = nil) {
         self.graphics = graphics
         self.msync = msync
         self.cpuCount = cpuCount
         self.metalHUD = metalHUD
         self.arguments = arguments
+        self.maxFrameRate = maxFrameRate
     }
 }
 
@@ -103,6 +107,10 @@ public enum LaunchPlanner {
             reasons.append(.init(setting: "cpuCount", value: "\(v)", source: .rule, note: ruleNote))
         }
 
+        if let v = overrides.maxFrameRate {
+            reasons.append(.init(setting: "maxFrameRate", value: "\(v)", source: .user, note: ""))
+        }
+
         var arguments = rule?.set?.arguments ?? []
         if let v = overrides.arguments { arguments = v }
 
@@ -138,6 +146,7 @@ public enum LaunchPlanner {
             msync: msync,
             cpuCount: cpuCount,
             metalHUD: overrides.metalHUD ?? false,
+            maxFrameRate: overrides.maxFrameRate,
             reasons: reasons,
             chromiumGPUInProcess: facts.drawsWithChromium,
             hidesD3D12: hidesD3D12,

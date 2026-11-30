@@ -171,6 +171,16 @@
         }
       }
     },
+    "An external display is driven at %lld×%lld pixels at %lld Hz. With a game running, macOS has restarted (kernel panic) at such loads: set it to 1920×1080 at 120 Hz or lower, without HiDPI, or play on the built-in display. In the game, Windowed Borderless keeps the display's mode as it is." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một màn hình ngoài đang chạy ở %lld×%lld điểm ảnh, %lld Hz. Khi đang chơi game, macOS đã từng khởi động lại (kernel panic) ở mức tải này: hãy đặt màn đó về 1920×1080, 120 Hz trở xuống, không dùng HiDPI, hoặc chơi trên màn hình tích hợp. Trong game, chọn Windowed Borderless để giữ nguyên chế độ của màn hình."
+          }
+        }
+      }
+    },
     "Appearance" : {
       "localizations" : {
         "vi" : {
@@ -651,6 +661,16 @@
         }
       }
     },
+    "Frame rate limit" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giới hạn fps"
+          }
+        }
+      }
+    },
     "General" : {
       "localizations" : {
         "vi" : {
@@ -1117,6 +1137,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "tắt"
+          }
+        }
+      }
+    },
+    "Off" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tắt"
           }
         }
       }
@@ -1747,6 +1777,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tệp tải về không đúng (SHA-256 %1$@, cần %2$@)."
+          }
+        }
+      }
+    },
+    "The frame rate limit applies to Direct3D 10 and 11 and should divide the display's refresh rate: 60 or 40 at 120 Hz, 85 at 170 Hz. For Steam it applies to the games Steam starts." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giới hạn fps áp cho Direct3D 10 và 11, và nên là ước số của tần số quét màn hình: 60 hoặc 40 ở 120 Hz, 85 ở 170 Hz. Với Steam, giới hạn áp cho các game Steam mở."
           }
         }
       }

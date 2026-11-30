@@ -27,6 +27,9 @@ public struct Mach9Adapter: EngineAdapter {
         env.merge(Self.sessionEnvironment(msync: plan.msync, cpuCount: plan.cpuCount)) { _, new in new }
         // The Performance Overlay's frame rate: the HUD invisible, its frame times in the log.
         if plan.metalHUD { env.merge(FrameLog.environment) { _, new in new } }
+        // Metal paces the frames; measured: 85 on a 170 Hz display gives 85 fps. DXMT expects a
+        // divisor of the display's refresh rate (60 there gave an uneven 57).
+        if let fps = plan.maxFrameRate { env["DXMT_CONFIG"] = "d3d11.preferredMaxFrameRate=\(fps);" }
         let exeName = plan.executable.lastPathComponent
         // compatdb.so rule format: one line, the matcher then the settings. A rule
         // by name reaches the program also when another process starts it.

@@ -136,6 +136,18 @@ struct AdapterTests {
         #expect(adapter.command(for: game, prefix: prefix).environment.keys.contains { $0.hasPrefix("MTL_") } == false)
     }
 
+    @Test func aFrameRateLimitReachesDXMTOnlyWhenChosen() {
+        #expect(adapter.command(for: plan("/Games/g.exe"), prefix: prefix).environment["DXMT_CONFIG"] == nil)
+        let exe = URL(fileURLWithPath: "/Games/g.exe")
+        let facts = ProgramFacts(name: "Game", isGUI: true, graphics: [.direct3D11], installer: nil, risks: [])
+        let limited = LaunchPlanner.plan(for: exe, facts: facts, rules: [], overrides: UserOverrides(maxFrameRate: 85))
+        #expect(limited.reasons.contains { $0.setting == "maxFrameRate" && $0.value == "85" && $0.source == .user })
+        #expect(adapter.command(for: limited, prefix: prefix).environment["DXMT_CONFIG"] == "d3d11.preferredMaxFrameRate=85;")
+        // Settings saved before the limit existed still read.
+        let old = try? JSONDecoder().decode(UserOverrides.self, from: Data(#"{"msync":false}"#.utf8))
+        #expect(old == UserOverrides(msync: false))
+    }
+
     @Test func chromiumGetsItsGPUInProcess() {
         var chromium = plan("/P/drive_c/App/Obsidian.exe")
         chromium.chromiumGPUInProcess = true
