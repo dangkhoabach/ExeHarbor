@@ -54,8 +54,11 @@ public enum Component: String, Sendable, CaseIterable, Codable, Identifiable {
             }
         case .dotNetDesktop8, .dotNetDesktop9, .dotNetDesktop10,
              .dotNetDesktop8ARM64, .dotNetDesktop9ARM64, .dotNetDesktop10ARM64:
+            // The x64 runtime goes into dotnet\x64, where Windows on ARM keeps it and where its
+            // app hosts look first, so the ARM64 one in dotnet does not replace it.
             [Download(url: URL(string: "https://aka.ms/dotnet/\(dotNetChannel!)/windowsdesktop-runtime-win-\(dotNetMachine == .arm64 ? "arm64" : "x64").exe")!, sha256: nil,
-                      arguments: ["/install", "/quiet", "/norestart"], runsThroughMsiexec: false)]
+                      arguments: ["/install", "/quiet", "/norestart"] + (dotNetMachine == .arm64 ? [] : [#"DOTNETHOME_X64=C:\Program Files\dotnet\x64"#]),
+                      runsThroughMsiexec: false)]
         }
     }
 
@@ -113,16 +116,21 @@ public enum Component: String, Sendable, CaseIterable, Codable, Identifiable {
             return ["system32", "syswow64"].allSatisfy {
                 fm.fileExists(atPath: driveC.appendingPathComponent("windows/\($0)/mfc140u.dll").path)
             }
-        // Under the engine the x64 and the ARM64 runtime both install into
-        // Program Files\dotnet (Windows on ARM puts x64 in dotnet\x64), so
-        // the one there counts only if it is built for the same machine.
+        // ARM64 in dotnet, x64 in dotnet\x64 (or in dotnet, as ExeHarbor put it
+        // before). Both installers write dotnet.exe in dotnet, so the machine
+        // is read from the runtime's own hostfxr.dll.
         case .dotNetDesktop8, .dotNetDesktop9, .dotNetDesktop10,
              .dotNetDesktop8ARM64, .dotNetDesktop9ARM64, .dotNetDesktop10ARM64:
             let dotnet = driveC.appendingPathComponent("Program Files/dotnet")
-            let shared = dotnet.appendingPathComponent("shared/Microsoft.WindowsDesktop.App")
             let major = dotNetChannel!.split(separator: ".").first.map(String.init) ?? ""
-            return (try? PEFile(url: dotnet.appendingPathComponent("dotnet.exe")))?.machine == dotNetMachine
-                && ((try? fm.contentsOfDirectory(atPath: shared.path)) ?? []).contains { $0.hasPrefix(major + ".") }
+            let folders = dotNetMachine == .arm64 ? [dotnet] : [dotnet.appendingPathComponent("x64"), dotnet]
+            return folders.contains { folder in
+                let fxr = folder.appendingPathComponent("host/fxr")
+                let shared = folder.appendingPathComponent("shared/Microsoft.WindowsDesktop.App")
+                return ((try? fm.contentsOfDirectory(atPath: fxr.path)) ?? []).contains {
+                    (try? PEFile(url: fxr.appendingPathComponent("\($0)/hostfxr.dll")))?.machine == dotNetMachine
+                } && ((try? fm.contentsOfDirectory(atPath: shared.path)) ?? []).contains { $0.hasPrefix(major + ".") }
+            }
         }
     }
 

@@ -43,7 +43,10 @@ public enum ProcessRunner {
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
-        process.environment = ProcessInfo.processInfo.environment.merging(environment) { _, new in new }
+        // Wine hands the Mac's variables to Windows programs: a .NET installed on the Mac
+        // (DOTNET_ROOT, from a shell) would send their .NET host to a folder of Mac files.
+        process.environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("DOTNET_") }
+            .merging(environment) { _, new in new }
         if let currentDirectory { process.currentDirectoryURL = currentDirectory }
         process.standardOutput = handle
         process.standardError = handle

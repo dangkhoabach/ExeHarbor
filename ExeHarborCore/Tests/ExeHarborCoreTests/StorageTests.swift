@@ -222,21 +222,42 @@ struct StorageTests {
         #expect(Component.dotNetRuntime(for: exe) == .dotNetDesktop8ARM64)
     }
 
-    /// Both runtimes install into Program Files\dotnet under the engine: the
-    /// one there counts only for programs built for its machine.
+    /// A .NET on the Mac (DOTNET_ROOT from a shell) must not reach Windows
+    /// programs; ExeHarbor's own .NET settings still do.
+    @Test func theMacsDotNetVariablesStayOutOfWine() async throws {
+        setenv("DOTNET_ROOT", "/Users/someone/.dotnet", 0)
+        let result = try await ProcessRunner.run(URL(fileURLWithPath: "/usr/bin/env"), [],
+                                                 environment: ["DOTNET_SYSTEM_GLOBALIZATION_USENLS": "1"])
+        #expect(!result.output.contains("DOTNET_ROOT="))
+        #expect(result.output.contains("DOTNET_SYSTEM_GLOBALIZATION_USENLS=1"))
+    }
+
+    /// ARM64 in dotnet, x64 in dotnet\x64 (or in dotnet, from before): each
+    /// counts only for programs built for its machine, and both can be there.
     @Test func dotNetRuntimeIsInstalledForItsMachineOnly() throws {
-        let prefix = FileManager.default.temporaryDirectory.appendingPathComponent("eh-\(UUID().uuidString)")
+        let fm = FileManager.default
+        let prefix = fm.temporaryDirectory.appendingPathComponent("eh-\(UUID().uuidString)")
         let dotnet = prefix.appendingPathComponent("drive_c/Program Files/dotnet")
-        try FileManager.default.createDirectory(at: dotnet.appendingPathComponent("shared/Microsoft.WindowsDesktop.App/10.0.15"),
-                                                withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: prefix) }
-        try PEBuilder(machine: 0x8664).build().write(to: dotnet.appendingPathComponent("dotnet.exe"))
+        defer { try? fm.removeItem(at: prefix) }
+        func runtime(in folder: URL, machine: UInt16) throws {
+            try fm.createDirectory(at: folder.appendingPathComponent("shared/Microsoft.WindowsDesktop.App/10.0.15"), withIntermediateDirectories: true)
+            try fm.createDirectory(at: folder.appendingPathComponent("host/fxr/10.0.15"), withIntermediateDirectories: true)
+            try PEBuilder(machine: machine).build().write(to: folder.appendingPathComponent("host/fxr/10.0.15/hostfxr.dll"))
+        }
+        // As ExeHarbor installed x64 before: in dotnet.
+        try runtime(in: dotnet, machine: 0x8664)
         #expect(Component.dotNetDesktop10.isInstalled(in: prefix))
         #expect(!Component.dotNetDesktop10ARM64.isInstalled(in: prefix))
         #expect(!Component.dotNetDesktop8.isInstalled(in: prefix))
-        try PEBuilder(machine: 0xAA64).build().write(to: dotnet.appendingPathComponent("dotnet.exe"))
+        // ARM64 replaces it in dotnet; x64 in dotnet\x64 stays beside it.
+        try runtime(in: dotnet, machine: 0xAA64)
         #expect(Component.dotNetDesktop10ARM64.isInstalled(in: prefix))
         #expect(!Component.dotNetDesktop10.isInstalled(in: prefix))
+        try runtime(in: dotnet.appendingPathComponent("x64"), machine: 0x8664)
+        #expect(Component.dotNetDesktop10.isInstalled(in: prefix))
+        #expect(Component.dotNetDesktop10ARM64.isInstalled(in: prefix))
+        #expect(Component.dotNetDesktop10.downloads[0].arguments.last == #"DOTNETHOME_X64=C:\Program Files\dotnet\x64"#)
+        #expect(!Component.dotNetDesktop10ARM64.downloads[0].arguments.contains { $0.hasPrefix("DOTNETHOME") })
     }
 
     /// A real download reports its progress as it goes (the async URLSession
