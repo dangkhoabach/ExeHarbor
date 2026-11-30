@@ -110,6 +110,23 @@
       }
     },
     {
+      "id": "gta5-enhanced-story-mode",
+      "match": {
+        "steamAppID": 3240220,
+        "productName": "Rockstar Games Launcher Redirector"
+      },
+      "verdict": "issues",
+      "set": {
+        "arguments": ["-nobattleye"]
+      },
+      "note": "Story Mode only. GTA Online needs BattlEye, a Windows kernel driver, which cannot run on macOS: ExeHarbor starts the game with -nobattleye so the Rockstar Games Launcher does not stop at installing it.",
+      "verified": {
+        "engine": "mach9-0.4.0",
+        "macOS": "27.3",
+        "date": "2026-11-30"
+      }
+    },
+    {
       "id": "easy-anti-cheat",
       "match": {
         "siblingFile": "EasyAntiCheat"
