@@ -12,9 +12,11 @@ import Testing
         #expect(DisplayLoad.demanding([hiDPI]) == [hiDPI])
         #expect(DisplayLoad.demanding([external(5120, 2880, 60)]).count == 1)
         // What was seen safe, and lighter.
-        #expect(DisplayLoad.demanding([external(1920, 1080, 120), external(2560, 1440, 60)]).isEmpty)
+        #expect(DisplayLoad.demanding([external(2560, 1440, 180), external(1920, 1080, 120)]).isEmpty)
+        // A 4K display at 60 Hz is lighter too; a 5K one at 60 Hz is not.
+        #expect(DisplayLoad.demanding([external(3840, 2160, 60)]).isEmpty)
         // An unknown refresh rate counts as 60 Hz.
-        #expect(DisplayLoad.demanding([external(1920, 1080, 0)]).isEmpty)
+        #expect(DisplayLoad.demanding([external(5120, 2880, 0)]).count == 1)
     }
 
     @Test func theBuiltInDisplayIsNeverNamed() {

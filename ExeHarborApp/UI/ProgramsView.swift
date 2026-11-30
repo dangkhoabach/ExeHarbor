@@ -188,7 +188,7 @@ struct ProgramDetailView: View {
                         .foregroundStyle(.orange)
                 }
                 if drawsGames, let display = DisplayState.shared.demanding.first {
-                    Label("An external display is driven at \(display.pixelWidth)×\(display.pixelHeight) pixels at \(Int(display.refreshRate.rounded())) Hz. With a game running, macOS has restarted (kernel panic) at such loads: set it to 1920×1080 at 120 Hz or lower, without HiDPI, or play on the built-in display. In the game, Windowed Borderless keeps the display's mode as it is.", systemImage: "exclamationmark.triangle")
+                    Label("An external display is driven at \(display.pixelWidth)×\(display.pixelHeight) pixels at \(Int(display.refreshRate.rounded())) Hz. With a game running, macOS has restarted (kernel panic) at such loads: turn HiDPI off for it or lower its resolution, or play on the built-in display. In the game, Windowed Borderless keeps the display's mode as it is.", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)
                 }
                 Picker("Direct3D", selection: overrideBinding(\.graphics, default: .automatic)) {

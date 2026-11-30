@@ -171,12 +171,12 @@
         }
       }
     },
-    "An external display is driven at %lld×%lld pixels at %lld Hz. With a game running, macOS has restarted (kernel panic) at such loads: set it to 1920×1080 at 120 Hz or lower, without HiDPI, or play on the built-in display. In the game, Windowed Borderless keeps the display's mode as it is." : {
+    "An external display is driven at %lld×%lld pixels at %lld Hz. With a game running, macOS has restarted (kernel panic) at such loads: turn HiDPI off for it or lower its resolution, or play on the built-in display. In the game, Windowed Borderless keeps the display's mode as it is." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Một màn hình ngoài đang chạy ở %lld×%lld điểm ảnh, %lld Hz. Khi đang chơi game, macOS đã từng khởi động lại (kernel panic) ở mức tải này: hãy đặt màn đó về 1920×1080, 120 Hz trở xuống, không dùng HiDPI, hoặc chơi trên màn hình tích hợp. Trong game, chọn Windowed Borderless để giữ nguyên chế độ của màn hình."
+            "value" : "Một màn hình ngoài đang chạy ở %lld×%lld điểm ảnh, %lld Hz. Khi đang chơi game, macOS đã từng khởi động lại (kernel panic) ở mức tải này: hãy tắt HiDPI cho màn đó hoặc hạ độ phân giải, hoặc chơi trên màn hình tích hợp. Trong game, chọn Windowed Borderless để giữ nguyên chế độ của màn hình."
           }
         }
       }

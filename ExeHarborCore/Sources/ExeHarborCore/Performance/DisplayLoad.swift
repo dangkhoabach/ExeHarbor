@@ -24,10 +24,10 @@ public struct DisplayMode: Sendable, Equatable {
 /// External displays that macOS drives harder than what was seen safe during a game.
 /// On an M3 Pro, a 3D game with an external display at 5120×2880 pixels (a 2560×1440
 /// display in HiDPI) at 170 Hz, and once at 5K, ended in a kernel panic (AMCC error
-/// naming the external display controller), with DXMT and with D3DMetal alike;
-/// at 1920×1080 and 120 Hz, or on the built-in display, it did not.
+/// naming the external display controller), with DXMT and with D3DMetal alike; the same
+/// display without HiDPI, 2560×1440 at 180 Hz, or the built-in display, did not.
 public enum DisplayLoad {
-    public static let safeExternalPixelsPerSecond = 1920.0 * 1080 * 120
+    public static let safeExternalPixelsPerSecond = 2560.0 * 1440 * 180
 
     public static func demanding(_ displays: [DisplayMode]) -> [DisplayMode] {
         displays.filter { !$0.isBuiltIn && $0.pixelsPerSecond > safeExternalPixelsPerSecond }
