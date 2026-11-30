@@ -8,6 +8,7 @@ struct ProgramsView: View {
     @State private var selected: ProgramRecord.ID?
     @State private var isTargeted = false
     @State private var search = ""
+    @State private var removing: ProgramRecord?
 
     private var shown: [ProgramRecord] {
         search.isEmpty ? library.programs : library.programs.filter { $0.name.localizedCaseInsensitiveContains(search) }
@@ -30,12 +31,13 @@ struct ProgramsView: View {
                             ForEach(shown) { program in
                                 NavigationLink(value: program.id) { ProgramTile(program: program) }
                                     .buttonStyle(.plain)
-                                    .contextMenu { ProgramMenu(program: program) }
+                                    .contextMenu { ProgramMenu(program: program, removing: $removing) }
                             }
                         }
                         .padding(22)
                     }
                     .searchable(text: $search, placement: .toolbar)
+                    .confirmsRemoval(of: $removing)
                 }
             }
             .navigationDestination(for: ProgramRecord.ID.self) { id in
@@ -112,6 +114,7 @@ struct ProgramTile: View {
 
 struct ProgramMenu: View {
     let program: ProgramRecord
+    @Binding var removing: ProgramRecord?
 
     var body: some View {
         Button("Run") { Library.shared.launch(program) }
@@ -120,7 +123,20 @@ struct ProgramMenu: View {
             Button("Show Mac Shortcut") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: shortcut)]) }
         }
         Divider()
-        Button("Remove from Library", role: .destructive) { Library.shared.remove(program) }
+        Button("Remove from Library…", role: .destructive) { removing = program }
+    }
+}
+
+extension View {
+    /// Asks before a program leaves the library, and says what that removes and what it leaves.
+    func confirmsRemoval(of removing: Binding<ProgramRecord?>) -> some View {
+        confirmationDialog(Text("Remove this program from the library?"),
+                           isPresented: Binding(get: { removing.wrappedValue != nil }, set: { if !$0 { removing.wrappedValue = nil } }),
+                           presenting: removing.wrappedValue) { program in
+            Button("Remove \(program.name) from Library", role: .destructive) { Library.shared.remove(program) }
+        } message: { _ in
+            Text("Its Mac shortcut and compiled shaders are removed. The program stays installed in its environment, with its files on drive C:; deleting the environment in Environments removes those.")
+        }
     }
 }
 
@@ -132,6 +148,7 @@ struct ProgramDetailView: View {
     @State private var name = ""
     @State private var argumentsText = ""
     @State private var shaderBytes: Int64 = 0
+    @State private var removing: ProgramRecord?
     @AppStorage(AppExtension.performanceOverlay.key) private var overlayAdded = false
 
     init(program: ProgramRecord) { self.program = program }
@@ -257,11 +274,12 @@ struct ProgramDetailView: View {
                         Button("Show Mac Shortcut") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: shortcut)]) }
                     }
                     Spacer()
-                    Button("Remove from Library", role: .destructive) { library.remove(program) }
+                    Button("Remove from Library…", role: .destructive) { removing = program }
                 }
             }
         }
         .formStyle(.grouped)
+        .confirmsRemoval(of: $removing)
         .navigationTitle(Text(verbatim: program.name))
         // A run with diagnostics shows what it found as soon as the program stops.
         .onChange(of: library.running) { _, _ in

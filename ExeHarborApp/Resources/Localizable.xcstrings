@@ -861,6 +861,16 @@
         }
       }
     },
+    "Its Mac shortcut and compiled shaders are removed. The program stays installed in its environment, with its files on drive C:; deleting the environment in Environments removes those." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lối tắt trên Mac và shader đã biên dịch của nó sẽ bị xoá. Chương trình vẫn được cài trong môi trường của nó, cùng các tệp trên ổ C:; muốn xoá cả những thứ đó thì xoá môi trường trong mục Môi trường."
+          }
+        }
+      }
+    },
     "Its window stays empty (Chromium)." : {
       "localizations" : {
         "vi" : {
@@ -1371,12 +1381,32 @@
         }
       }
     },
-    "Remove from Library" : {
+    "Remove %@ from Library" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gỡ khỏi thư viện"
+            "value" : "Gỡ %@ khỏi thư viện"
+          }
+        }
+      }
+    },
+    "Remove from Library…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gỡ khỏi thư viện…"
+          }
+        }
+      }
+    },
+    "Remove this program from the library?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gỡ chương trình này khỏi thư viện?"
           }
         }
       }
