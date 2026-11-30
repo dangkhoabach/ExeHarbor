@@ -1101,6 +1101,16 @@
         }
       }
     },
+    "No programs in it yet." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa có chương trình nào."
+          }
+        }
+      }
+    },
     "No programs yet" : {
       "localizations" : {
         "vi" : {
@@ -1641,6 +1651,16 @@
         }
       }
     },
+    "Starting…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang mở…"
+          }
+        }
+      }
+    },
     "Stop" : {
       "localizations" : {
         "vi" : {
@@ -1657,6 +1677,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dừng mọi thứ trong đó"
+          }
+        }
+      }
+    },
+    "Stopped" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã dừng"
           }
         }
       }

@@ -44,12 +44,13 @@ struct RunningView: View {
 struct EnvironmentsView: View {
     private var library = Library.shared
     @State private var deleting: EnvironmentRecord?
+    @State private var removing: ProgramRecord?
     @State private var newName = ""
 
     var body: some View {
         Form {
             ForEach(library.environments) { env in
-                EnvironmentSection(environment: env, deleting: $deleting)
+                EnvironmentSection(environment: env, deleting: $deleting, removing: $removing)
             }
             Section("New Environment") {
                 HStack {
@@ -67,6 +68,7 @@ struct EnvironmentsView: View {
         }
         .formStyle(.grouped)
         .navigationTitle(Text(verbatim: String(localized: "Environments", bundle: AppLocale.bundle)))
+        .confirmsRemoval(of: $removing)
         .confirmationDialog(Text("Delete this environment?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             presenting: deleting) { env in
             Button("Delete \(env.displayName) and Its Programs", role: .destructive) { library.delete(environment: env) }
@@ -76,46 +78,73 @@ struct EnvironmentsView: View {
     }
 }
 
+/// One environment: whether it runs, the programs in it as icons (a double
+/// click runs one, its menu has the rest), its settings and what to do with it.
 private struct EnvironmentSection: View {
     let environment: EnvironmentRecord
     @Binding var deleting: EnvironmentRecord?
+    @Binding var removing: ProgramRecord?
     private var library = Library.shared
     @State private var options = EnvironmentOptions()
 
-    init(environment: EnvironmentRecord, deleting: Binding<EnvironmentRecord?>) {
+    init(environment: EnvironmentRecord, deleting: Binding<EnvironmentRecord?>, removing: Binding<ProgramRecord?>) {
         self.environment = environment
         _deleting = deleting
+        _removing = removing
     }
 
     private var programs: [ProgramRecord] { library.programs.filter { $0.environmentID == environment.id } }
     private var prefix: URL { library.prefix(of: environment.id) }
+    private var isRunning: Bool { library.isRunning(environment.id) }
 
     var body: some View {
         Section {
-            LabeledContent("Programs") {
-                Text(verbatim: programs.isEmpty ? "—" : programs.map(\.name).joined(separator: ", ")).lineLimit(2)
+            if programs.isEmpty {
+                Text("No programs in it yet.").foregroundStyle(.secondary)
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 92, maximum: 110), spacing: 10)], alignment: .leading, spacing: 14) {
+                    ForEach(programs) { program in
+                        ProgramTile(program: program, iconSize: 44, width: 92)
+                            .onTapGesture(count: 2) { library.launch(program) }
+                            .contextMenu { ProgramMenu(program: program, removing: $removing) }
+                    }
+                }
+                .padding(.vertical, 6)
             }
             Toggle("⌘ works as Ctrl (⌘C, ⌘V, ⌘S)", isOn: optionBinding(\.commandIsControl))
             Toggle("Retina (sharper, for programs that handle high DPI; slower 3D)", isOn: optionBinding(\.retina))
             Toggle("Use my Documents, Downloads, Music, Pictures and Movies", isOn: optionBinding(\.sharesUserFolders))
             HStack {
-                Menu("Install Component") {
+                Button { pickProgram() } label: { Label("Run a Program from It…", systemImage: "play") }
+                Button { NSWorkspace.shared.open(prefix.appendingPathComponent("drive_c")) } label: {
+                    Label("Open Drive C:", systemImage: "internaldrive")
+                }
+                Menu {
                     ForEach(Component.allCases) { component in
                         Button(component.displayName) { library.install(component, in: environment.id) }
                     }
+                } label: {
+                    Label("Install Component", systemImage: "square.and.arrow.down")
                 }
                 .fixedSize()
-                Button("Open Drive C:") { NSWorkspace.shared.open(prefix.appendingPathComponent("drive_c")) }
-                Button("Run a Program from It…") { pickProgram() }
                 Spacer()
-                if library.isRunning(environment.id) {
-                    Button("Stop") { library.stop(environment.id) }
+            }
+            HStack {
+                Text("Changing a setting stops what runs in this environment.").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                if isRunning {
+                    Button { library.stop(environment.id) } label: { Label("Stop", systemImage: "stop.fill") }
                 }
                 Button("Delete…", role: .destructive) { deleting = environment }
             }
-            Text("Changing a setting stops what runs in this environment.").font(.caption).foregroundStyle(.secondary)
         } header: {
-            Text(verbatim: environment.displayName)
+            HStack(spacing: 8) {
+                Image(systemName: "shippingbox").foregroundStyle(.secondary)
+                Text(verbatim: environment.displayName)
+                Spacer()
+                Circle().fill(isRunning ? Color.green : Color.secondary.opacity(0.4)).frame(width: 8, height: 8)
+                Text(isRunning ? "Running" : "Stopped").font(.caption).foregroundStyle(.secondary)
+            }
         }
         .onAppear { options = EnvironmentStore.options(of: prefix) }
     }

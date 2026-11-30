@@ -2,20 +2,23 @@ import ExeHarborCore
 import SwiftUI
 
 /// The library: every program as a tile with its own icon. Drop a .exe or
-/// .msi anywhere on it to add one.
+/// .msi anywhere on it to add one. As in Finder, a click selects a tile and a
+/// double click runs it; its page opens from its menu, Return or ⌘I.
 struct ProgramsView: View {
     private var library = Library.shared
     @State private var selected: ProgramRecord.ID?
+    @State private var path: [ProgramRecord.ID] = []
     @State private var isTargeted = false
     @State private var search = ""
     @State private var removing: ProgramRecord?
+    @FocusState private var gridFocused: Bool
 
     private var shown: [ProgramRecord] {
         search.isEmpty ? library.programs : library.programs.filter { $0.name.localizedCaseInsensitiveContains(search) }
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Group {
                 if library.programs.isEmpty {
                     ContentUnavailableView {
@@ -29,12 +32,29 @@ struct ProgramsView: View {
                     ScrollView {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 120, maximum: 150), spacing: 18)], spacing: 22) {
                             ForEach(shown) { program in
-                                NavigationLink(value: program.id) { ProgramTile(program: program) }
-                                    .buttonStyle(.plain)
-                                    .contextMenu { ProgramMenu(program: program, removing: $removing) }
+                                ProgramTile(program: program, isSelected: selected == program.id)
+                                    .onTapGesture(count: 2) { library.launch(program) }
+                                    .simultaneousGesture(TapGesture().onEnded {
+                                        selected = program.id
+                                        gridFocused = true
+                                    })
+                                    .contextMenu {
+                                        ProgramMenu(program: program, removing: $removing) { path.append(program.id) }
+                                    }
                             }
                         }
                         .padding(22)
+                        .frame(maxWidth: .infinity, minHeight: 0, alignment: .top)
+                    }
+                    // A click beside the tiles clears the selection, as in Finder.
+                    .contentShape(Rectangle())
+                    .onTapGesture { selected = nil }
+                    .focusable()
+                    .focused($gridFocused)
+                    .focusEffectDisabled()
+                    .onKeyPress(.return) { openSelected() }
+                    .onKeyPress("i", phases: .down) { press in
+                        press.modifiers == .command ? openSelected() : .ignored
                     }
                     .searchable(text: $search, placement: .toolbar)
                     .confirmsRemoval(of: $removing)
@@ -63,6 +83,12 @@ struct ProgramsView: View {
             return !files.isEmpty
         } isTargeted: { isTargeted = $0 }
     }
+
+    private func openSelected() -> KeyPress.Result {
+        guard let selected, shown.contains(where: { $0.id == selected }) else { return .ignored }
+        path.append(selected)
+        return .handled
+    }
 }
 
 struct ProgramIcon: View {
@@ -84,30 +110,54 @@ extension ProgramIcon {
     func decorative() -> some View { accessibilityHidden(true) }
 }
 
+/// A program's icon and name; the caller decides what a click does. Selected,
+/// it looks like a selected icon in Finder; started and still without a
+/// window, it shows a spinner over a dimmed icon and says so.
 struct ProgramTile: View {
     let program: ProgramRecord
+    let isSelected: Bool
+    let iconSize: CGFloat
+    let width: CGFloat
     private var library = Library.shared
 
-    init(program: ProgramRecord) { self.program = program }
+    init(program: ProgramRecord, isSelected: Bool = false, iconSize: CGFloat = 64, width: CGFloat = 120) {
+        self.program = program
+        self.isSelected = isSelected
+        self.iconSize = iconSize
+        self.width = width
+    }
+
+    private var isStarting: Bool { library.starting.contains(program.id) }
+    private var isRunning: Bool { library.isRunning(program: program) }
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             ZStack(alignment: .bottomTrailing) {
-                ProgramIcon(png: program.iconPNG)
-                if library.running.contains(where: { $0.programID == program.id }) {
+                ProgramIcon(png: program.iconPNG, size: iconSize)
+                    .opacity(isStarting ? 0.45 : 1)
+                    .overlay { if isStarting { ProgressView().controlSize(.small) } }
+                    .padding(6)
+                    .background(isSelected ? Color.primary.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 10))
+                if isRunning, !isStarting {
                     Circle().fill(.green).frame(width: 12, height: 12).overlay(Circle().stroke(.background, lineWidth: 2))
+                        .padding(4)
                 }
             }
             Text(verbatim: program.name).font(.callout).multilineTextAlignment(.center).lineLimit(2)
+                .foregroundStyle(isSelected ? Color.white : Color.primary)
+                .padding(.horizontal, 5).padding(.vertical, 1)
+                .background(isSelected ? Color.accentColor : .clear, in: RoundedRectangle(cornerRadius: 4))
+            if isStarting {
+                Text("Starting…").font(.caption).foregroundStyle(.secondary)
+            }
         }
-        .frame(width: 120)
+        .frame(width: width)
         .contentShape(Rectangle())
-        .simultaneousGesture(TapGesture(count: 2).onEnded { library.launch(program) })
         // One element for VoiceOver: the name, whether it runs, and Run as its action.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: program.name))
-        .accessibilityValue(library.running.contains(where: { $0.programID == program.id }) ? Text("Running") : Text(verbatim: ""))
-        .accessibilityAddTraits(.isButton)
+        .accessibilityValue(isStarting ? Text("Starting…") : isRunning ? Text("Running") : Text(verbatim: ""))
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(named: Text("Run")) { library.launch(program) }
     }
 }
@@ -115,9 +165,14 @@ struct ProgramTile: View {
 struct ProgramMenu: View {
     let program: ProgramRecord
     @Binding var removing: ProgramRecord?
+    /// Opens the program's page, where there is one to open.
+    var openSettings: (() -> Void)?
 
     var body: some View {
         Button("Run") { Library.shared.launch(program) }
+        if let openSettings {
+            Button("Settings…", action: openSettings)
+        }
         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([program.executable]) }
         if let shortcut = program.shortcutPath {
             Button("Show Mac Shortcut") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: shortcut)]) }

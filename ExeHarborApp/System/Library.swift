@@ -41,6 +41,8 @@ final class Library {
     private(set) var programs: [ProgramRecord] = []
     private(set) var environments: [EnvironmentRecord] = []
     private(set) var running: [Running] = []
+    /// Programs asked to run that show no window yet, so their tile says they are starting.
+    private(set) var starting: Set<UUID> = []
     var inspection: Inspection? {
         didSet {
             // The next file's card once this one closes, after the sheet has gone.
@@ -548,6 +550,7 @@ final class Library {
             errorMessage = String(localized: "\(program.name) is no longer at \(program.executablePath).", bundle: AppLocale.bundle)
             return
         }
+        starting.insert(program.id)
         if !requirementsTried, baselineRunning[program.environmentID] != nil
             || !baselineTried.contains(program.environmentID)
             && !EnvironmentStore.missingBaseline(in: prefix(of: program.environmentID)).isEmpty {
@@ -575,7 +578,10 @@ final class Library {
         // keep writing to this file, and the Performance Overlay reads their frame times there.
         try? FileHandle(forWritingTo: log).truncate(atOffset: 0)
         do {
-            guard let shortcut = try makeShortcut(for: program, plan: plan, diagnostic: diagnostic) else { return }
+            guard let shortcut = try makeShortcut(for: program, plan: plan, diagnostic: diagnostic) else {
+                starting.remove(program.id)
+                return
+            }
             try ServerKeeper(layout: engine).ensureRunning(
                 prefix: prefix(of: program.environmentID), msync: plan.msync, cpuCount: plan.cpuCount,
                 seconds: AppSettings.keepServerSeconds,
@@ -586,12 +592,20 @@ final class Library {
             configuration.activates = true
             NSWorkspace.shared.openApplication(at: shortcut, configuration: configuration) { app, error in
                 Task { @MainActor in
-                    if let error { Library.shared.errorMessage = ErrorText.describe(error); return }
-                    guard let app else { return }
+                    if let error {
+                        Library.shared.starting.remove(program.id)
+                        Library.shared.errorMessage = ErrorText.describe(error)
+                        return
+                    }
+                    guard let app else {
+                        Library.shared.starting.remove(program.id)
+                        return
+                    }
                     Library.shared.started(app.processIdentifier, program: program, at: started, log: log)
                 }
             }
         } catch {
+            starting.remove(program.id)
             errorMessage = ErrorText.describe(error)
         }
     }
@@ -625,10 +639,12 @@ final class Library {
 
     private func started(_ pid: pid_t, program: ProgramRecord, at date: Date, log: URL) {
         running.append(Running(id: pid, programID: program.id, name: program.name, environmentID: program.environmentID, startedAt: date))
-        guard var record = try? database?.insert(LaunchRecord(programID: program.id, startedAt: date, logPath: log.path)) else { return }
-        reload()
+        let record = try? database?.insert(LaunchRecord(programID: program.id, startedAt: date, logPath: log.path))
+        if record != nil { reload() }
         Task {
-            if let ms = await WindowWatcher.firstWindow(of: pid, since: date) {
+            let ms = await WindowWatcher.firstWindow(of: pid, orNewWindowUnder: storage.engines.path + "/", since: date)
+            starting.remove(program.id)
+            if let ms, var record {
                 record.firstWindowMs = ms
                 try? database?.update(record)
             }
@@ -638,6 +654,7 @@ final class Library {
     private func processEnded(_ pid: pid_t) {
         guard let item = running.first(where: { $0.id == pid }) else { return }
         running.removeAll { $0.id == pid }
+        if let programID = item.programID { starting.remove(programID) }
         guard let programID = item.programID,
               var last = (try? database?.launches(of: programID, limit: 1))?.first, last.endedAt == nil else { return }
         last.endedAt = Date()
