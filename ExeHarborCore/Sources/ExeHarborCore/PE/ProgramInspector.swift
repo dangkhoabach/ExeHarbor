@@ -39,6 +39,10 @@ public struct ProgramFacts: Sendable, Equatable {
     /// d3d12.dll is in the import table of the program or of a DLL next to
     /// it, so the program does not start at all without it (Qt 6 imports it).
     public var importsD3D12 = false
+    /// An Unreal Engine game that has both a Direct3D 11 and a Direct3D 12
+    /// renderer (ProgramInspector.unrealGame): its D3D12 one stays black on
+    /// the engine, its D3D11 one draws.
+    public var isUnrealWithD3D11 = false
 
     /// Whether anything known stops it outright.
     public var isBlocked: Bool {
@@ -66,17 +70,51 @@ public enum ProgramInspector {
         // files, and listing those folders needs the user's permission. Not read.
         let isOwnFolder = !isSharedUserFolder(folder)
         let siblings = isOwnFolder ? listing(of: folder, depth: 2) : []
+        let graphics = pe.graphicsAPIs.union(namedGraphics(in: url)).union(isOwnFolder ? neighbourGraphics(in: folder, siblings: siblings) : [])
+        let unreal = isOwnFolder ? unrealGame(for: url).map { $0 == url ? graphics : namedGraphics(in: $0) } : nil
         return ProgramFacts(
             name: name,
             company: strings["CompanyName"],
             version: strings["ProductVersion"] ?? strings["FileVersion"],
             machine: pe.machine,
             isGUI: pe.subsystem != .console,
-            graphics: pe.graphicsAPIs.union(namedGraphics(in: url)).union(isOwnFolder ? neighbourGraphics(in: folder, siblings: siblings) : []),
+            graphics: graphics,
             installer: installerKind(pe, strings: strings, fileName: fileName),
             risks: risks(pe, siblings: siblings, scanNeighbours: isOwnFolder, engineModules: engineModules),
             drawsWithChromium: isOwnFolder && isChromium(siblings: siblings),
-            importsD3D12: pe.imports.contains("d3d12.dll") || isOwnFolder && neighbourImports(in: folder, siblings: siblings).contains("d3d12.dll"))
+            importsD3D12: pe.imports.contains("d3d12.dll") || isOwnFolder && neighbourImports(in: folder, siblings: siblings).contains("d3d12.dll"),
+            isUnrealWithD3D11: unreal?.isSuperset(of: [.direct3D11, .direct3D12]) ?? false)
+    }
+
+    /// The executable of the Unreal Engine game `url` belongs to: `url` itself
+    /// when it is `<game>/<Project>/Binaries/Win64/<name>.exe`, or that file
+    /// when `url` is the small program at the game's root that starts it under
+    /// the same name. Either way the game's root holds Unreal's `Engine` folder.
+    static func unrealGame(for url: URL) -> URL? {
+        let fm = FileManager.default
+        let folder = url.deletingLastPathComponent()
+        if folder.lastPathComponent == "Win64", folder.deletingLastPathComponent().lastPathComponent == "Binaries" {
+            let root = folder.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            return fm.fileExists(atPath: root.appendingPathComponent("Engine").path) ? url : nil
+        }
+        guard fm.fileExists(atPath: folder.appendingPathComponent("Engine").path) else { return nil }
+        return ((try? fm.contentsOfDirectory(atPath: folder.path)) ?? []).lazy
+            .map { folder.appendingPathComponent("\($0)/Binaries/Win64/\(url.lastPathComponent)") }
+            .first { fm.fileExists(atPath: $0.path) }
+    }
+
+    /// The Unreal games of a Steam library (`steamapps/common`) that have a
+    /// Direct3D 11 renderer: Steam starts them, so ExeHarbor never inspects them on launch.
+    public static func unrealGamesWithD3D11(in common: URL) -> [URL] {
+        let fm = FileManager.default
+        let games = (try? fm.contentsOfDirectory(at: common, includingPropertiesForKeys: nil)) ?? []
+        return games.filter { fm.fileExists(atPath: $0.appendingPathComponent("Engine").path) }.flatMap { game in
+            ((try? fm.contentsOfDirectory(atPath: game.path)) ?? []).filter { $0 != "Engine" }.flatMap { project in
+                let win64 = game.appendingPathComponent("\(project)/Binaries/Win64")
+                return ((try? fm.contentsOfDirectory(at: win64, includingPropertiesForKeys: nil)) ?? [])
+                    .filter { $0.pathExtension.lowercased() == "exe" && namedGraphics(in: $0).isSuperset(of: [.direct3D11, .direct3D12]) }
+            }
+        }
     }
 
     /// Game engines often keep the renderer in a DLL next to the program

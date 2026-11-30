@@ -167,6 +167,8 @@ struct ProgramDetailView: View {
                 }
                 Picker("Direct3D", selection: overrideBinding(\.graphics, default: .automatic)) {
                     Text("Automatic (Metal)").tag(GraphicsBackend.automatic)
+                    Text("Direct3D 11 (DXMT, fastest)").tag(GraphicsBackend.direct3D11)
+                    Text("Direct3D 12 (vkd3d-proton)").tag(GraphicsBackend.direct3D12)
                     Text("wined3d (most compatible, slower)").tag(GraphicsBackend.wined3d)
                 }
                 Toggle("Fast synchronization (msync)", isOn: overrideBinding(\.msync, default: true))

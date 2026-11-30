@@ -518,11 +518,15 @@ final class Library {
         if program.overrides.arguments == nil, !program.arguments.isEmpty { plan.arguments = program.arguments }
         // The frame times (an invisible Metal HUD) belong to the Performance Overlay extension.
         if !AppExtension.performanceOverlay.isAdded { plan.metalHUD = false }
-        // Steam: the rules for the games it starts, by app id, in a file the engine reads.
+        // Steam: the rules for the games it starts, by app id and for its Unreal games by name,
+        // in a file the engine reads.
         if identity.fileName.lowercased() == "steam.exe", facts.company?.hasPrefix("Valve") == true {
             let file = storage.root.appendingPathComponent("steam-rules.conf")
-            if (try? String(contentsOf: file, encoding: .utf8)) != compat.steamRules {
-                try? compat.steamRules.write(to: file, atomically: true, encoding: .utf8)
+            let common = program.executable.deletingLastPathComponent().appendingPathComponent("steamapps/common")
+            let rules = ([compat.steamRules] + Mach9Adapter.unrealD3D11Rules(ProgramInspector.unrealGamesWithD3D11(in: common)))
+                .filter { !$0.isEmpty }.joined(separator: "\n")
+            if (try? String(contentsOf: file, encoding: .utf8)) != rules {
+                try? rules.write(to: file, atomically: true, encoding: .utf8)
             }
             plan.rulesFile = file
         }

@@ -181,6 +181,34 @@ struct ProgramInspectorTests {
         #expect(ProgramInspector.neighbourGraphics(in: folder, siblings: siblings) == [.direct3D11, .direct3D12])
     }
 
+    /// Lyra's layout: a small launcher at the root starts the game of the same
+    /// name in `<Project>/Binaries/Win64`, next to Unreal's `Engine` folder.
+    @Test func findsUnrealGamesWithADirect3D11Renderer() throws {
+        let fm = FileManager.default
+        let root = temp().appendingPathComponent("Lyra")
+        defer { try? fm.removeItem(at: root.deletingLastPathComponent()) }
+        let win64 = root.appendingPathComponent("LyraStarterGame/Binaries/Win64")
+        try fm.createDirectory(at: win64, withIntermediateDirectories: true)
+        try fm.createDirectory(at: root.appendingPathComponent("Engine/Binaries/Win64"), withIntermediateDirectories: true)
+        var game = PEBuilder(imports: ["kernel32.dll", "d3d11.dll", "dxgi.dll"], delayImports: ["d3d12.dll"])
+        game.overlay = Data("d3d11.dll d3d12.dll".utf8)
+        try game.build().write(to: win64.appendingPathComponent("LyraGame.exe"))
+        try PEBuilder(imports: ["kernel32.dll"]).build().write(to: root.appendingPathComponent("LyraGame.exe"))
+        try PEBuilder(imports: ["kernel32.dll"]).build().write(to: root.appendingPathComponent("Engine/Binaries/Win64/EpicWebHelper.exe"))
+
+        #expect(ProgramInspector.inspect(root.appendingPathComponent("LyraGame.exe")).isUnrealWithD3D11)
+        #expect(ProgramInspector.inspect(win64.appendingPathComponent("LyraGame.exe")).isUnrealWithD3D11)
+        #expect(!ProgramInspector.inspect(root.appendingPathComponent("Engine/Binaries/Win64/EpicWebHelper.exe")).isUnrealWithD3D11)
+        #expect(ProgramInspector.unrealGamesWithD3D11(in: root.deletingLastPathComponent()).map(\.lastPathComponent) == ["LyraGame.exe"])
+
+        // A game with only a Direct3D 12 renderer keeps it.
+        try PEBuilder(imports: ["kernel32.dll"], delayImports: ["d3d12.dll"]).build().write(to: win64.appendingPathComponent("LyraGame.exe"))
+        #expect(!ProgramInspector.inspect(root.appendingPathComponent("LyraGame.exe")).isUnrealWithD3D11)
+        // Without the Engine folder it is not Unreal's layout.
+        try fm.removeItem(at: root.appendingPathComponent("Engine"))
+        #expect(ProgramInspector.unrealGamesWithD3D11(in: root.deletingLastPathComponent()).isEmpty)
+    }
+
     @Test func readableNamesFromFileNames() {
         #expect(ProgramInspector.readableName(fromFileName: "vlc-3.0.24-win64") == "vlc")
         #expect(ProgramInspector.readableName(fromFileName: "Yaak_2026.9.1_x64-setup") == "Yaak")

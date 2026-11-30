@@ -41,6 +41,9 @@ Rosetta.
   that loads Direct3D 12 by name and can also draw with Direct3D 11 or Vulkan (Godot) is kept off
   Direct3D 12. An installer made for x64 Windows only gets a pointer to the program's ARM64 build.
   Each of these was checked on the program that showed it, against CrossOver 26.3 on the same Mac.
+  An Unreal Engine game, Steam's too, starts with Direct3D 11: its Direct3D 12 renderer shows a
+  black window on the engine (checked on Lyra, Unreal Engine 5.2). A program's page can still pick
+  Direct3D 11 or 12.
 - **Says why something fails.** A run with diagnostics explains the log in plain words (a missing
   DLL, .NET Framework needed, a crash) and installs the fix when there is one: Wine Mono, Wine
   Gecko, the Visual C++ Redistributable or the .NET Desktop Runtime, from their publishers.

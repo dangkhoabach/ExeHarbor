@@ -168,6 +168,35 @@ struct AdapterTests {
                                     overrides: UserOverrides(graphics: .wined3d)).hidesD3D12)
     }
 
+    @Test func unrealGamesStartWithDirect3D11UnlessTheUserChoseOtherwise() {
+        var facts = ProgramFacts(name: "Lyra", isGUI: true, graphics: [], installer: nil, risks: [])
+        facts.isUnrealWithD3D11 = true
+        let exe = URL(fileURLWithPath: "/P/drive_c/Lyra/LyraGame.exe")
+        let automatic = LaunchPlanner.plan(for: exe, facts: facts, rules: [])
+        #expect(automatic.unrealD3D11)
+        #expect(automatic.reasons.contains { $0.value == "-dx11" && $0.source == .inspection })
+        #expect(adapter.command(for: automatic, prefix: prefix).environment["WINE_COMPATDB"] == "exe=LyraGame.exe;arguments=-dx11")
+        #expect(LaunchPlanner.plan(for: exe, facts: facts, rules: [], overrides: UserOverrides(graphics: .direct3D11)).unrealD3D11)
+        #expect(!LaunchPlanner.plan(for: exe, facts: facts, rules: [], overrides: UserOverrides(graphics: .direct3D12)).unrealD3D11)
+        #expect(!LaunchPlanner.plan(for: exe, facts: facts, rules: [], overrides: UserOverrides(graphics: .wined3d)).unrealD3D11)
+        #expect(Mach9Adapter.unrealD3D11Rules([exe, URL(fileURLWithPath: "/S/A/Game-Win64-Shipping.exe"), exe])
+            == ["exe=Game-Win64-Shipping.exe;arguments=-dx11", "exe=LyraGame.exe;arguments=-dx11"])
+    }
+
+    @Test func theUserPicksDirect3D11OrDirect3D12() {
+        let exe = URL(fileURLWithPath: "/P/drive_c/g.exe")
+        let godot = ProgramFacts(name: "Godot", isGUI: true, graphics: [.direct3D12, .vulkan], installer: nil, risks: [])
+        #expect(!LaunchPlanner.plan(for: exe, facts: godot, rules: [], overrides: UserOverrides(graphics: .direct3D12)).hidesD3D12)
+        let only12 = ProgramFacts(name: "Game", isGUI: true, graphics: [.direct3D12, .direct3D11], installer: nil, risks: [])
+        let d3d11 = LaunchPlanner.plan(for: exe, facts: only12, rules: [], overrides: UserOverrides(graphics: .direct3D11))
+        #expect(d3d11.hidesD3D12)
+        #expect(d3d11.reasons.contains { $0.setting == "graphics.d3d12" && $0.source == .user })
+        // Neither choice is wined3d's.
+        #expect(adapter.command(for: d3d11, prefix: prefix).environment["WINE_COMPATDB"] == "exe=g.exe;dll_overrides=d3d12,d3d12core=")
+        // Old databases hold "automatic" and "wined3d" and still read.
+        #expect(GraphicsBackend(rawValue: "wined3d") == .wined3d)
+    }
+
     @Test func steamGetsTheRulesFileForItsGames() {
         var steam = plan("/P/drive_c/Program Files (x86)/Steam/steam.exe")
         steam.rulesFile = URL(fileURLWithPath: "/S/steam-rules.conf")

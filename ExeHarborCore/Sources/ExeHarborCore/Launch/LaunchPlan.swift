@@ -1,9 +1,11 @@
 import Foundation
 
 /// The Direct3D implementation a program gets. `automatic` leaves the
-/// engine's own choice (mtld3d for D3D9, DXMT for D3D10/11, vkd3d-proton for D3D12).
+/// engine's own choice (mtld3d for D3D9, DXMT for D3D10/11, vkd3d-proton for D3D12),
+/// steered by what was measured (LaunchPlanner). `direct3D11` and `direct3D12`
+/// pick that path for a program that has both.
 public enum GraphicsBackend: String, Sendable, Codable, CaseIterable {
-    case automatic, wined3d
+    case automatic, wined3d, direct3D11, direct3D12
 }
 
 /// The only thing that goes from "understanding the file" to "running it".
@@ -38,6 +40,8 @@ public struct LaunchPlan: Sendable, Equatable {
     /// d3d12.dll fails to load, so a program that can draw another way does:
     /// D3D12 is the weakest part of the engine, D3D11 on DXMT its strongest.
     public var hidesD3D12 = false
+    /// `-dx11` for an Unreal Engine game (ProgramFacts.isUnrealWithD3D11).
+    public var unrealD3D11 = false
     /// A file of compatdb rules the engine reads besides `WINE_COMPATDB`
     /// (`WINE_COMPATDB_FILE`): Steam's, with the rules for the games it starts.
     public var rulesFile: URL?
@@ -109,11 +113,17 @@ public enum LaunchPlanner {
 
         // Only from a program that loads it by name and can do without it: one that imports it
         // (Qt 6) would not start at all.
-        let hidesD3D12 = graphics == .automatic && facts.graphics.contains(.direct3D12) && !facts.importsD3D12
-            && !facts.graphics.isDisjoint(with: [.direct3D11, .direct3D10, .vulkan])
+        let hidesD3D12 = facts.graphics.contains(.direct3D12) && !facts.importsD3D12
+            && (graphics == .automatic && !facts.graphics.isDisjoint(with: [.direct3D11, .direct3D10, .vulkan]) || graphics == .direct3D11)
         if hidesD3D12 {
-            reasons.append(.init(setting: "graphics.d3d12", value: "hidden", source: .inspection,
+            reasons.append(.init(setting: "graphics.d3d12", value: "hidden", source: graphics == .automatic ? .inspection : .user,
                                  note: "it can also draw with Direct3D 11 or Vulkan, which run better on this engine"))
+        }
+        // Lyra (Unreal Engine 5.2), measured: Direct3D 12 shows a black window, Direct3D 11 draws.
+        let unrealD3D11 = facts.isUnrealWithD3D11 && (graphics == .automatic || graphics == .direct3D11)
+        if unrealD3D11 {
+            reasons.append(.init(setting: "arguments", value: "-dx11", source: graphics == .automatic ? .inspection : .user,
+                                 note: "Unreal Engine: its Direct3D 12 renderer stays black on this engine, its Direct3D 11 one draws"))
         }
         if facts.drawsWithChromium {
             reasons.append(.init(setting: "arguments", value: "--in-process-gpu --no-sandbox", source: .inspection,
@@ -130,7 +140,8 @@ public enum LaunchPlanner {
             metalHUD: overrides.metalHUD ?? false,
             reasons: reasons,
             chromiumGPUInProcess: facts.drawsWithChromium,
-            hidesD3D12: hidesD3D12)
+            hidesD3D12: hidesD3D12,
+            unrealD3D11: unrealD3D11)
     }
 
 }

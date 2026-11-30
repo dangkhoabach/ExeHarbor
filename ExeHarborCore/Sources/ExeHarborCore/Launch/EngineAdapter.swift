@@ -33,6 +33,8 @@ public struct Mach9Adapter: EngineAdapter {
         var settings: [String] = []
         if plan.graphics == .wined3d, !plan.isInstallerPackage { settings += ["d3d9=wined3d", "dxgi=wined3d"] }
         if plan.hidesD3D12, !plan.isInstallerPackage { settings.append("dll_overrides=d3d12,d3d12core=") }
+        // By name, so it reaches the game itself when a launcher of the same name starts it.
+        if plan.unrealD3D11, !plan.isInstallerPackage { settings.append("arguments=-dx11") }
         // No Chromium sandbox either: Wine is no security boundary, and Chromium's ARM64 builds
         // stop at its checks (Bitwarden's portable build crashes with a breakpoint without it).
         if plan.chromiumGPUInProcess, !plan.isInstallerPackage { settings += ["arguments=--in-process-gpu", "arguments=--no-sandbox"] }
@@ -43,6 +45,12 @@ public struct Mach9Adapter: EngineAdapter {
         let program = Self.windowsPath(plan.executable, prefix: prefix)
         let arguments = plan.isInstallerPackage ? ["msiexec", "/i", program] + plan.arguments : [program] + plan.arguments
         return LaunchCommand(arguments: arguments, environment: env, workingDirectory: plan.workingDirectory)
+    }
+
+    /// Lines of a compatdb rules file (`WINE_COMPATDB_FILE`) that start
+    /// these Unreal games with Direct3D 11 (ProgramInspector.unrealGamesWithD3D11).
+    public static func unrealD3D11Rules(_ games: [URL]) -> [String] {
+        Set(games.map(\.lastPathComponent)).sorted().map { "exe=\($0);arguments=-dx11" }
     }
 
     public static func sessionEnvironment(msync: Bool, cpuCount: Int?) -> [String: String] {

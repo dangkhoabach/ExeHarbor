@@ -451,6 +451,26 @@
         }
       }
     },
+    "Direct3D 11 (DXMT, fastest)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direct3D 11 (DXMT, nhanh nhất)"
+          }
+        }
+      }
+    },
+    "Direct3D 12 (vkd3d-proton)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direct3D 12 (vkd3d-proton)"
+          }
+        }
+      }
+    },
     "Done." : {
       "localizations" : {
         "vi" : {
