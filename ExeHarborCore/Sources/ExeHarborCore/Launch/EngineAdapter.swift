@@ -56,6 +56,14 @@ public struct Mach9Adapter: EngineAdapter {
         Set(games.map(\.lastPathComponent)).sorted().map { "exe=\($0);arguments=-dx11" }
     }
 
+    /// Lines of a compatdb rules file for programs whose code writes into the pages it runs from
+    /// (ProgramInspector.programsWithWritableCode). By default the translator (FEX) loses track of
+    /// such code: Cam Toc Do's game crashed while loading and when a race started. Checking the
+    /// code before every block fixes both; single blocks keep a race at 71-77 fps instead of 32-44.
+    public static func writableCodeRules(_ programs: [String]) -> [String] {
+        Set(programs).sorted().map { "exe=\($0);env=FEX_SMCCHECKS=full;env=FEX_MULTIBLOCK=0" }
+    }
+
     public static func sessionEnvironment(msync: Bool, cpuCount: Int?) -> [String: String] {
         var env = ["WINEMSYNC": msync ? "1" : "0"]
         if let cpuCount { env["WINENCPU"] = "\(cpuCount)" }

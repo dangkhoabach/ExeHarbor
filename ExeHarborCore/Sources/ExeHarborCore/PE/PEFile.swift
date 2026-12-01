@@ -28,6 +28,7 @@ public struct PEFile: Sendable {
         public let virtualSize: Int
         public let rawOffset: Int
         public let rawSize: Int
+        public let characteristics: UInt32
     }
 
     public enum ParseError: Error, Equatable {
@@ -95,7 +96,8 @@ public struct PEFile: Sendable {
                     virtualAddress: Int(table.u32(o + 12) ?? 0),
                     virtualSize: Int(table.u32(o + 8) ?? 0),
                     rawOffset: Int(table.u32(o + 20) ?? 0),
-                    rawSize: Int(table.u32(o + 16) ?? 0)))
+                    rawSize: Int(table.u32(o + 16) ?? 0),
+                    characteristics: table.u32(o + 36) ?? 0))
             }
         }
         self.sections = sections
@@ -147,6 +149,13 @@ public struct PEFile: Sendable {
     static func string(_ source: any ByteSource, _ sections: [Section], rva: Int) -> String? {
         guard let o = offset(sections, rva: rva) else { return nil }
         return source.read(o, min(256, source.size - o))?.cString(0)
+    }
+
+    /// A section marked as code that is both executable and writable: code that
+    /// keeps its variables in the pages it runs from. UPX's sections are not
+    /// marked as code and do not count.
+    public var hasWritableCode: Bool {
+        sections.contains { $0.characteristics & 0xA000_0020 == 0xA000_0020 }
     }
 
     // MARK: - Facts derived from the imports

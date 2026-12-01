@@ -44,6 +44,11 @@ Rosetta.
   An Unreal Engine game, Steam's too, starts with Direct3D 11: its Direct3D 12 renderer shows a
   black window on the engine (checked on Lyra, Unreal Engine 5.2). A program's page can still pick
   Direct3D 11 or 12.
+  A program whose code writes into the pages it runs from (a section of writable code in the
+  program or a DLL next to it) gets the engine's translator checking its code before every block:
+  by default the translator loses track of such code. Checked on Cảm Tốc Độ, a racing game whose
+  patch DLL works that way: it crashed while loading and when a race started, and now races at
+  71 to 87 fps with its limit at 90.
 - **Game controllers.** The engine reads controllers through SDL in a background process, and
   SDL now passes their input on there. A DualShock 4 or DualSense comes through as an Xbox
   controller, so every game that reads XInput sees it (checked with a DualShock 4 over Bluetooth:
@@ -128,6 +133,8 @@ GravityMark at 1600×900 in a window, against the Mac build on Metal (82.6 fps):
 - A program runs with your user's rights. Wine is not a sandbox: run only what you trust.
 - When a program opens your Documents or Downloads, macOS asks for permission in that program's
   name, as for any Mac app. ExeHarbor itself never reads those folders.
+  So a program kept there is not checked for writable code: move it into its environment's
+  drive C: first.
 
 Known programs and what they need are in
 [`compat-rules.json`](ExeHarborApp/Resources/compat-rules.json); corrections and new entries are

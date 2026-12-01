@@ -17,6 +17,8 @@ struct PEBuilder {
     var overlay = Data()
     /// Strings typed binary with their length in bytes, as WiX writes them.
     var binaryVersionStrings = false
+    /// The section's flags (IMAGE_SCN_*); 0x60000020 is code, executable and readable.
+    var sectionCharacteristics: UInt32 = 0
 
     static let sectionRVA = 0x1000, sectionOffset = 0x200
 
@@ -135,6 +137,7 @@ struct PEBuilder {
         header.replaceSubrange(12..<16, with: withUnsafeBytes(of: UInt32(Self.sectionRVA).littleEndian, Array.init))
         header.replaceSubrange(16..<20, with: withUnsafeBytes(of: UInt32(section.count).littleEndian, Array.init))
         header.replaceSubrange(20..<24, with: withUnsafeBytes(of: UInt32(Self.sectionOffset).littleEndian, Array.init))
+        header.replaceSubrange(36..<40, with: withUnsafeBytes(of: sectionCharacteristics.littleEndian, Array.init))
         file.append(header)
         while file.count < Self.sectionOffset { file.append(0) }
         file.append(section)

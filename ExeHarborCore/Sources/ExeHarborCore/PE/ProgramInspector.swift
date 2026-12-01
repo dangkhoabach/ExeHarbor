@@ -117,6 +117,38 @@ public enum ProgramInspector {
         }
     }
 
+    /// The programs under `folder` (down to `depth` levels) whose code writes into the pages it
+    /// runs from: each .exe with a section of writable code, and each .exe next to a DLL that has
+    /// one, since it loads that DLL. By file name, sorted. Nothing for Downloads, Desktop or
+    /// Documents: those folders are not read. At most 4000 .exe and .dll files are read.
+    public static func programsWithWritableCode(in folder: URL, depth: Int = 3) -> [String] {
+        guard !isSharedUserFolder(folder) else { return [] }
+        let fm = FileManager.default
+        var names = Set<String>(), budget = 4000
+        func walk(_ url: URL, level: Int) {
+            guard level < depth, let items = try? fm.contentsOfDirectory(atPath: url.path) else { return }
+            var exes: [String] = [], loadsWritableDLL = false
+            for name in items where !name.hasPrefix(".") {
+                let item = url.appendingPathComponent(name)
+                switch item.pathExtension.lowercased() {
+                case "exe", "dll":
+                    let isExe = item.pathExtension.lowercased() == "exe"
+                    if isExe { exes.append(name) }
+                    guard budget > 0 else { continue }
+                    budget -= 1
+                    guard (try? PEFile(url: item))?.hasWritableCode == true else { continue }
+                    if isExe { names.insert(name) } else { loadsWritableDLL = true }
+                default:
+                    var isDirectory: ObjCBool = false
+                    if fm.fileExists(atPath: item.path, isDirectory: &isDirectory), isDirectory.boolValue { walk(item, level: level + 1) }
+                }
+            }
+            if loadsWritableDLL { names.formUnion(exes) }
+        }
+        walk(folder, level: 0)
+        return names.sorted()
+    }
+
     /// Game engines often keep the renderer in a DLL next to the program
     /// (Unigine_x86.dll, UnityPlayer.dll) and load Direct3D by name at run
     /// time, so the .exe imports nothing that says so. The DLLs in the

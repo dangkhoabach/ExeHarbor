@@ -58,6 +58,15 @@ struct PEFileTests {
         #expect(ShortcutAppBuilder.png(fromICO: ico) != nil)
     }
 
+    @Test func findsWritableCode() throws {
+        func pe(_ flags: UInt32) throws -> PEFile { try PEFile(source: DataSource(PEBuilder(sectionCharacteristics: flags).build())) }
+        #expect(try pe(0xE000_0020).hasWritableCode)   // code, executable, writable (Cam Toc Do's .mvfs)
+        #expect(try !pe(0x6000_0020).hasWritableCode)  // ordinary code
+        #expect(try !pe(0xE000_0080).hasWritableCode)  // UPX: not marked as code
+        #expect(try !pe(0xE000_0040).hasWritableCode)
+        #expect(try !pe(0xC000_0040).hasWritableCode)  // writable data
+    }
+
     @Test func findsTheOverlay() throws {
         let data = PEBuilder(overlay: Data(repeating: 7, count: 1000)).build()
         let pe = try PEFile(source: DataSource(data))
@@ -207,6 +216,36 @@ struct ProgramInspectorTests {
         // Without the Engine folder it is not Unreal's layout.
         try fm.removeItem(at: root.appendingPathComponent("Engine"))
         #expect(ProgramInspector.unrealGamesWithD3D11(in: root.deletingLastPathComponent()).isEmpty)
+    }
+
+    @Test func findsProgramsWithWritableCode() throws {
+        let fm = FileManager.default
+        let root = temp()
+        defer { try? fm.removeItem(at: root) }
+        let game = root.appendingPathComponent("Game/Bin")
+        // A DLL with writable code: both programs next to it load it.
+        _ = try write(PEBuilder(sectionCharacteristics: 0xE000_0020), name: "patch.dll", in: game)
+        _ = try write(PEBuilder(sectionCharacteristics: 0x6000_0020), name: "GameApp.exe", in: game)
+        _ = try write(PEBuilder(sectionCharacteristics: 0x6000_0020), name: "Helper.exe", in: game)
+        // A program with writable code of its own, and a UPX-packed one beside it.
+        _ = try write(PEBuilder(sectionCharacteristics: 0xE000_0020), name: "Stub.exe", in: root)
+        _ = try write(PEBuilder(sectionCharacteristics: 0xE000_0080), name: "Packed.exe", in: root)
+        _ = try write(PEBuilder(sectionCharacteristics: 0xE000_0080), name: "Launcher.exe", in: root.appendingPathComponent("Game"))
+
+        #expect(ProgramInspector.programsWithWritableCode(in: root) == ["GameApp.exe", "Helper.exe", "Stub.exe"])
+        #expect(ProgramInspector.programsWithWritableCode(in: root, depth: 2) == ["Stub.exe"])
+        #expect(ProgramInspector.programsWithWritableCode(in: root.appendingPathComponent("Game")) == ["GameApp.exe", "Helper.exe"])
+        let downloads = try #require(fm.urls(for: .downloadsDirectory, in: .userDomainMask).first)
+        #expect(ProgramInspector.programsWithWritableCode(in: downloads).isEmpty)
+    }
+
+    /// A game whose patch DLL keeps its variables in its code (lab copy, skipped elsewhere).
+    @Test(.enabled(if: FileManager.default.fileExists(atPath: Lab.file("compat-lab/downloads/camtocdo/Releasephysx27").path)))
+    func findsTheGameThatLoadsADLLWithWritableCode() throws {
+        let folder = Lab.file("compat-lab/downloads/camtocdo")
+        #expect(try PEFile(url: folder.appendingPathComponent("Releasephysx27/vfilesys.dll")).hasWritableCode)
+        #expect(try !PEFile(url: folder.appendingPathComponent("Releasephysx27/Top-Kart.dll")).hasWritableCode)
+        #expect(ProgramInspector.programsWithWritableCode(in: folder).contains("GameApp.exe"))
     }
 
     @Test func readableNamesFromFileNames() {

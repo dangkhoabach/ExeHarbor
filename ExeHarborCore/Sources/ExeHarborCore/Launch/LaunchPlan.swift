@@ -45,7 +45,7 @@ public struct LaunchPlan: Sendable, Equatable {
     /// `-dx11` for an Unreal Engine game (ProgramFacts.isUnrealWithD3D11).
     public var unrealD3D11 = false
     /// A file of compatdb rules the engine reads besides `WINE_COMPATDB`
-    /// (`WINE_COMPATDB_FILE`): Steam's, with the rules for the games it starts.
+    /// (`WINE_COMPATDB_FILE`), with rules for the processes the program starts (for Steam, its games).
     public var rulesFile: URL?
 
     public var isInstallerPackage: Bool { executable.pathExtension.lowercased() == "msi" }

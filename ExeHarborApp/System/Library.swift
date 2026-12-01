@@ -482,6 +482,7 @@ final class Library {
         // Only the shortcut's own Metal cache: DXMT's folder is named after the
         // file, and another program or another Wine app may share it.
         ShaderCache.standard?.clear(shaderFolders(of: program).suffix(1))
+        try? FileManager.default.removeItem(at: storage.root.appendingPathComponent("rules-\(program.id.uuidString).conf"))
         try? database?.deleteProgram(program.id)
         reload()
     }
@@ -520,15 +521,24 @@ final class Library {
         if program.overrides.arguments == nil, !program.arguments.isEmpty { plan.arguments = program.arguments }
         // The frame times (an invisible Metal HUD) belong to the Performance Overlay extension.
         if !AppExtension.performanceOverlay.isAdded { plan.metalHUD = false }
-        // Steam: the rules for the games it starts, by app id and for its Unreal games by name,
-        // in a file the engine reads.
+        // Rules for the programs in its folder whose code writes into the pages it runs from, in a
+        // file the engine reads, so they reach the processes the program starts. Steam's file also
+        // has the rules for the games it starts, by app id and for its Unreal games by name.
+        let folder = program.executable.deletingLastPathComponent()
+        var rules = Mach9Adapter.writableCodeRules(ProgramInspector.programsWithWritableCode(in: folder))
+        var file = storage.root.appendingPathComponent("rules-\(program.id.uuidString).conf")
         if identity.fileName.lowercased() == "steam.exe", facts.company?.hasPrefix("Valve") == true {
-            let file = storage.root.appendingPathComponent("steam-rules.conf")
-            let common = program.executable.deletingLastPathComponent().appendingPathComponent("steamapps/common")
-            let rules = ([compat.steamRules] + Mach9Adapter.unrealD3D11Rules(ProgramInspector.unrealGamesWithD3D11(in: common)))
-                .filter { !$0.isEmpty }.joined(separator: "\n")
-            if (try? String(contentsOf: file, encoding: .utf8)) != rules {
-                try? rules.write(to: file, atomically: true, encoding: .utf8)
+            file = storage.root.appendingPathComponent("steam-rules.conf")
+            let common = folder.appendingPathComponent("steamapps/common")
+            rules = [compat.steamRules] + Mach9Adapter.unrealD3D11Rules(ProgramInspector.unrealGamesWithD3D11(in: common))
+                + Mach9Adapter.writableCodeRules(ProgramInspector.programsWithWritableCode(in: common)) + rules
+        }
+        let text = rules.filter { !$0.isEmpty }.joined(separator: "\n")
+        if text.isEmpty {
+            try? FileManager.default.removeItem(at: file)
+        } else {
+            if (try? String(contentsOf: file, encoding: .utf8)) != text {
+                try? text.write(to: file, atomically: true, encoding: .utf8)
             }
             plan.rulesFile = file
         }

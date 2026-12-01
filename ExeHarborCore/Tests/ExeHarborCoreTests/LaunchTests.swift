@@ -197,6 +197,14 @@ struct AdapterTests {
             == ["exe=Game-Win64-Shipping.exe;arguments=-dx11", "exe=LyraGame.exe;arguments=-dx11"])
     }
 
+    @Test func programsWithWritableCodeGetFullCodeChecksInSingleBlocks() {
+        #expect(Mach9Adapter.writableCodeRules(["GameApp.exe", "App2S.exe", "GameApp.exe"]) == [
+            "exe=App2S.exe;env=FEX_SMCCHECKS=full;env=FEX_MULTIBLOCK=0",
+            "exe=GameApp.exe;env=FEX_SMCCHECKS=full;env=FEX_MULTIBLOCK=0",
+        ])
+        #expect(Mach9Adapter.writableCodeRules([]).isEmpty)
+    }
+
     @Test func theUserPicksDirect3D11OrDirect3D12() {
         let exe = URL(fileURLWithPath: "/P/drive_c/g.exe")
         let godot = ProgramFacts(name: "Godot", isGUI: true, graphics: [.direct3D12, .vulkan], installer: nil, risks: [])
