@@ -97,4 +97,15 @@ struct EngineTests {
         try ShortcutAppBuilder.updateConfig("arg c\n", loader: new, in: app)
         #expect(try fm.destinationOfSymbolicLink(atPath: link) == new.path)
     }
+
+    /// The pass over a new engine's libraries takes whatever it finds there.
+    @Test func theLibraryCheckTakesAnyFile() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("lib/folder.dylib"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data().write(to: folder.appendingPathComponent("lib/empty.so"))
+        try Data("no library".utf8).write(to: folder.appendingPathComponent("lib/text.dylib"))
+        EngineInstaller.letSystemCheckLibraries(in: folder)
+        EngineInstaller.letSystemCheckLibraries(in: folder.appendingPathComponent("missing"))
+    }
 }

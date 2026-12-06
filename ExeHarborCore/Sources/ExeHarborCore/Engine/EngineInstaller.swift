@@ -103,7 +103,28 @@ public enum EngineInstaller {
         let destination = enginesFolder.appendingPathComponent(descriptor.folderName)
         if fm.fileExists(atPath: destination.path) { try fm.removeItem(at: destination) }
         try fm.moveItem(at: unpacked, to: destination)
+        letSystemCheckLibraries(in: destination)
         return EngineLayout(root: destination)
+    }
+
+    /// macOS checks a new library the first time a program loads it, 0.1–1 s
+    /// for each. A program that pays this in the middle of its start can lock
+    /// up: Steam's web helper did on its first start after an install, with
+    /// either engine. Asking to map a library as code has the system check it
+    /// now; nothing of the library runs, and whether the mapping is granted
+    /// does not matter. On macOS 27.3 this takes 3 s for the whole engine.
+    static func letSystemCheckLibraries(in root: URL) {
+        let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?
+            .compactMap { $0 as? URL }.filter { ["so", "dylib"].contains($0.pathExtension) } ?? []
+        DispatchQueue.concurrentPerform(iterations: files.count) { index in
+            let file = open(files[index].path, O_RDONLY)
+            guard file >= 0 else { return }
+            defer { close(file) }
+            var info = stat()
+            guard fstat(file, &info) == 0, info.st_size > 0 else { return }
+            let mapped = mmap(nil, Int(info.st_size), PROT_READ | PROT_EXEC, MAP_PRIVATE, file, 0)
+            if mapped != MAP_FAILED { munmap(mapped, Int(info.st_size)) }
+        }
     }
 
     /// The loader app must be signed by a Developer ID certificate Apple

@@ -63,6 +63,11 @@ engine release is a release of ExeHarbor:
    Try that on a copy of a real library, and say in the release notes what changed for existing
    programs.
 
+After unpacking an engine, the installer has macOS check each of its libraries once. A library
+that was never loaded costs its first program 0.1–1 s, and Steam's web helper locked up when it
+paid that during its first start. To see the difference, start Steam on a fresh copy of the
+engine folder: without that pass the first start usually hangs, the second never does.
+
 ## Upload
 
 Go to **admin.dangkhoabach.vn → Apps**, use "Publish new app" for the first release (slug
