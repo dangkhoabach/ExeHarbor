@@ -123,10 +123,10 @@ public struct EnvironmentStore: Sendable {
     /// Microsoft's Visual C++ runtime (x64 and x86), .NET Framework (as Wine
     /// Mono, with its assemblies in the runtime directory as on Windows), type
     /// libraries that COM clients such as comtypes can read, Mac fonts for
-    /// Chinese, Japanese and Korean text, and PlayStation controllers that
-    /// XInput games see.
+    /// Chinese, Japanese and Korean text, a font file in the fonts folder, and
+    /// PlayStation controllers that XInput games see.
     public enum Baseline: String, CaseIterable, Sendable {
-        case visualCpp, dotNetFramework, frameworkDirectory, typeLibraries, asianFonts, playStationControllers
+        case visualCpp, dotNetFramework, frameworkDirectory, typeLibraries, asianFonts, fontFiles, playStationControllers
 
         public var displayName: String {
             switch self {
@@ -135,6 +135,7 @@ public struct EnvironmentStore: Sendable {
             case .frameworkDirectory: ".NET Framework assemblies"
             case .typeLibraries: "COM type libraries"
             case .asianFonts: "fonts for Asian languages"
+            case .fontFiles: "font files"
             case .playStationControllers: "PlayStation controller support"
             }
         }
@@ -146,6 +147,7 @@ public struct EnvironmentStore: Sendable {
             case .frameworkDirectory: FrameworkDirectory.isFilled(in: prefix)
             case .typeLibraries: TypeLibRepair.isApplied(in: prefix)
             case .asianFonts: FontReplacements.isApplied(in: prefix)
+            case .fontFiles: FontFiles.isFilled(in: prefix)
             case .playStationControllers: PlayStationControllers.isApplied(in: prefix)
             }
         }
@@ -171,6 +173,7 @@ public struct EnvironmentStore: Sendable {
             case .frameworkDirectory: try FrameworkDirectory.fill(prefix)
             case .typeLibraries: try await TypeLibRepair.apply(to: prefix, engine: engine)
             case .asianFonts: try await FontReplacements.apply(to: prefix, engine: engine)
+            case .fontFiles: try FontFiles.fill(prefix, engine: engine)
             case .playStationControllers: try await PlayStationControllers.apply(to: prefix, engine: engine)
             }
             progress(Double(index + 1) / Double(missing.count))

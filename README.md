@@ -21,8 +21,9 @@ Rosetta.
   environment takes under a second and almost no disk: it is a copy-on-write clone of a template.
   The template has what Windows has out of the box and the engine lacks: Microsoft's Visual C++
   runtime (x64 and x86), .NET Framework as Wine Mono with its assemblies where Windows keeps them,
-  and COM type libraries that Python's comtypes and pywinauto can load. Environments made before
-  get them the next time ExeHarbor opens.
+  COM type libraries that Python's comtypes and pywinauto can load, and a font in the fonts folder
+  for programs that read font files themselves, such as GIMP. Environments made before get them
+  the next time ExeHarbor opens.
 - **What a program needs, before it fails.** A .NET Framework program gets Wine Mono, a .NET
   program the .NET Desktop Runtime, and a program built on MFC the Visual C++ Redistributable,
   installed into its environment before its first run.
