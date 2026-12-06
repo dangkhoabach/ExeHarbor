@@ -21,6 +21,15 @@ public struct StorageLayout: Sendable, Equatable {
 
     public func environment(_ id: UUID) -> URL { environments.appendingPathComponent(id.uuidString, isDirectory: true) }
     public func template(for engine: EngineDescriptor) -> URL { templates.appendingPathComponent(engine.folderName, isDirectory: true) }
+
+    /// The engines and templates of other builds than `engine`, which nothing uses once it is the one installed.
+    public func otherEngines(than engine: EngineDescriptor) -> [URL] {
+        [engines, templates].flatMap { folder in
+            ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
+                .filter { !$0.hasPrefix(".") && $0 != engine.folderName }
+                .map { folder.appendingPathComponent($0, isDirectory: true) }
+        }
+    }
 }
 
 /// Settings that live in an environment's registry or folders, so they hold
@@ -192,6 +201,44 @@ public struct EnvironmentStore: Sendable {
         try fm.moveItem(at: templateURL, to: old)
         try fm.moveItem(at: building, to: templateURL)
         try? fm.removeItem(at: old)
+    }
+
+    /// Which engine's files an environment holds: Wine writes the time stamp
+    /// of the `wine.inf` it set the environment up from into `.update-timestamp`
+    /// and brings the environment up to date when its own differs.
+    static func engineStamp(of prefix: URL) -> String {
+        ((try? String(contentsOf: prefix.appendingPathComponent(".update-timestamp"), encoding: .utf8)) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// False for an environment last used with another engine.
+    public func isSetUpByThisEngine(_ prefix: URL) -> Bool {
+        let inf = engine.root.appendingPathComponent("share/wine/wine.inf")
+        guard let modified = (try? FileManager.default.attributesOfItem(atPath: inf.path))?[.modificationDate] as? Date else { return true }
+        return Self.engineStamp(of: prefix) == String(Int(modified.timeIntervalSince1970))
+    }
+
+    /// Whether the environment needs the engine update or a part of the
+    /// baseline before a program runs in it.
+    public func needsPreparing(_ prefix: URL) -> Bool {
+        !isSetUpByThisEngine(prefix) || !Self.missingBaseline(in: prefix).isEmpty
+    }
+
+    /// Brings an environment made by another engine up to this one, as Wine
+    /// does by itself at the next start: here it is done first, so the
+    /// baseline is checked against this engine's files before a program runs.
+    /// `wineboot --init` is what Wine runs then; `--update` would also start
+    /// the programs Windows starts at sign-in (Steam adds itself there), and
+    /// the wait for the session's end would not return.
+    /// The environment's wineserver must not be running.
+    public func updateForEngine(_ prefix: URL) async throws {
+        let env = Self.baseEnvironment(prefix: prefix)
+        let log = storage.logs.appendingPathComponent("engine-update.log")
+        let boot = try await ProcessRunner.run(engine.wine, ["wineboot", "--init"], environment: env, log: log)
+        _ = try await ProcessRunner.run(engine.wineserver, ["-w"], environment: env)
+        guard boot.status == 0, isSetUpByThisEngine(prefix) else {
+            throw EngineInstaller.Failure.unpack("wineboot failed with status \(boot.status); see \(log.path)")
+        }
     }
 
     /// A new environment: an APFS clone of the template, then its options.

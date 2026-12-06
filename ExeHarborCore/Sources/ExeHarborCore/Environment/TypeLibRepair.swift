@@ -19,8 +19,12 @@ public enum TypeLibRepair {
     /// DLLs whose first type library on Windows is a later one in the engine's.
     static let windowsFirst: [String: UInt32] = ["uiautomationcore": 2]
 
+    /// The marker holds the state of the engine's files the repair was made on
+    /// (`EnvironmentStore.engineStamp`): another engine replaces the DLLs in
+    /// the environment and registers their type libraries by number again.
     public static func isApplied(in prefix: URL) -> Bool {
-        FileManager.default.fileExists(atPath: prefix.appendingPathComponent(marker).path)
+        guard let applied = try? String(contentsOf: prefix.appendingPathComponent(marker), encoding: .utf8) else { return false }
+        return applied == EnvironmentStore.engineStamp(of: prefix)
     }
 
     public enum Failure: Error, LocalizedError {
@@ -71,7 +75,7 @@ public enum TypeLibRepair {
             try await EnvironmentStore.importRegistry(
                 (["Windows Registry Editor Version 5.00", ""] + lines).joined(separator: "\n"), into: prefix, engine: engine)
         }
-        FileManager.default.createFile(atPath: prefix.appendingPathComponent(marker).path, contents: nil)
+        try EnvironmentStore.engineStamp(of: prefix).write(to: prefix.appendingPathComponent(marker), atomically: true, encoding: .utf8)
     }
 
     /// Where a library registered at `index` sits once the swap is made.

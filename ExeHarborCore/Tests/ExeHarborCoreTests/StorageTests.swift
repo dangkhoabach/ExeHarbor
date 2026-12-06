@@ -281,7 +281,7 @@ struct StorageTests {
     /// The pinned engine still matches the copy kept in the maintainer's test folder.
     @Test(.enabled(if: Lab.isPresent)) func pinnedEngineMatchesTheLabDownload() throws {
         let file = Lab.file("downloads/engine/wine-v0.4.0-macos-arm64.tar.xz")
-        #expect(try Downloader.sha256Hex(of: file) == EngineDescriptor.mach9.sha256)
+        #expect(try Downloader.sha256Hex(of: file) == EngineDescriptor.mach9v040.sha256)
         try EngineInstaller.verifySignature(of: EngineLayout(root: Lab.file("engine/v0.4.0/wine")).loaderApp, teamID: "WLKUUJD25W")
         #expect(throws: (any Error).self) {
             try EngineInstaller.verifySignature(of: EngineLayout(root: Lab.file("engine/v0.4.0/wine")).loaderApp, teamID: "AAAAAAAAAA")

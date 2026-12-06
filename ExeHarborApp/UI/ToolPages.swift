@@ -271,7 +271,7 @@ struct EngineView: View {
         let d = library.descriptor
         Form {
             Section("Engine") {
-                LabeledContent("Name") { Text(verbatim: "Mach9 \(d.version) (Wine 11.21, FEX, DXMT, vkd3d-proton, mtld3d)") }
+                LabeledContent("Name") { Text(verbatim: "Mach9 \(d.version) (Wine \(d.wineVersion), FEX, DXMT, vkd3d-proton, mtld3d)") }
                 LabeledContent("Signed by") { Text(verbatim: "Developer ID, team \(d.teamID)") }
                 LabeledContent("Download") { Link(d.url.lastPathComponent, destination: d.url) }
                 LabeledContent("SHA-256") { Text(verbatim: d.sha256).font(.system(.caption, design: .monospaced)).textSelection(.enabled) }

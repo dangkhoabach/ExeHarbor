@@ -33,11 +33,28 @@ struct TypeLibRepairTests {
     }
 
     @Test func readsTheTypeLibrariesOfTheEnginesDLL() throws {
-        let dll = StorageLayout.standard.engines.appendingPathComponent("mach9-0.4.0/lib/wine/aarch64-windows/uiautomationcore.dll")
+        let dll = StorageLayout.standard.engines
+            .appendingPathComponent("\(EngineDescriptor.current.folderName)/lib/wine/aarch64-windows/uiautomationcore.dll")
         guard let data = try? Data(contentsOf: dll) else { return }  // no engine on this Mac
         let libraries = try #require(TypeLibRepair.typeLibraries(in: data))
         #expect(Set(libraries.keys) == [1, 2, 3])
         #expect(libraries.values.allSatisfy { $0.data.prefix(4) == Data("MSFT".utf8) })
         #expect(TypeLibRepair.typeLibraries(in: Data("not a PE".utf8)) == nil)
+    }
+
+    /// Another engine replaces the DLLs the repair changed, so the repair counts only for the files it was made on.
+    @Test func countsOnlyForTheEngineFilesItWasMadeOn() throws {
+        let prefix = FileManager.default.temporaryDirectory.appendingPathComponent("eh-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: prefix, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: prefix) }
+        let stamp = prefix.appendingPathComponent(".update-timestamp"), marker = prefix.appendingPathComponent(TypeLibRepair.marker)
+        try "1794897899\n".write(to: stamp, atomically: true, encoding: .utf8)
+        #expect(!TypeLibRepair.isApplied(in: prefix))
+        try Data().write(to: marker)                       // as written before the engine could change
+        #expect(!TypeLibRepair.isApplied(in: prefix))
+        try "1794897899".write(to: marker, atomically: true, encoding: .utf8)
+        #expect(TypeLibRepair.isApplied(in: prefix))
+        try "1796501116\n".write(to: stamp, atomically: true, encoding: .utf8)
+        #expect(!TypeLibRepair.isApplied(in: prefix))
     }
 }

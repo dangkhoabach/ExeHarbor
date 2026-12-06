@@ -161,6 +161,16 @@
         }
       }
     },
+    "An Engine Update" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cập nhật engine"
+          }
+        }
+      }
+    },
     "An environment stays up for a while after its last program quits, so the next start is faster (Settings)." : {
       "localizations" : {
         "vi" : {
@@ -1301,6 +1311,16 @@
         }
       }
     },
+    "Preparing Windows for the new engine (about 30 seconds, once)…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang chuẩn bị Windows cho engine mới (khoảng 30 giây, chỉ một lần)…"
+          }
+        }
+      }
+    },
     "Preparing…" : {
       "localizations" : {
         "vi" : {
@@ -1881,6 +1901,16 @@
         }
       }
     },
+    "This version of ExeHarbor runs with a newer engine: it starts programs the earlier one could not, and some run faster. It is downloaded once from its own project and checked before it is used. Your programs and environments are kept. Windows programs that are still running close when it is ready." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phiên bản ExeHarbor này chạy bằng engine mới hơn: nó mở được những chương trình mà engine trước không mở được, và một số chương trình chạy nhanh hơn. Engine được tải một lần từ dự án của nó và được kiểm tra trước khi dùng. Chương trình và môi trường của bạn được giữ nguyên. Chương trình Windows nào còn đang chạy sẽ đóng khi engine mới sẵn sàng."
+          }
+        }
+      }
+    },
     "Tools" : {
       "localizations" : {
         "vi" : {
@@ -1947,6 +1977,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang giải nén…"
+          }
+        }
+      }
+    },
+    "Update the Engine" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cập nhật engine"
+          }
+        }
+      }
+    },
+    "Updating %@ for the new engine…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang cập nhật %@ cho engine mới…"
           }
         }
       }

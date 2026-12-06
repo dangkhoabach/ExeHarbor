@@ -5,6 +5,8 @@ import Foundation
 public struct EngineDescriptor: Sendable, Equatable, Codable {
     public var id: String
     public var version: String
+    /// The Wine release it is built from, as shown to the user.
+    public var wineVersion: String
     public var url: URL
     public var sha256: String
     public var byteCount: Int64
@@ -38,11 +40,13 @@ extension OperatingSystemVersion: @retroactive Codable, @retroactive Equatable {
 }
 
 extension EngineDescriptor {
-    /// Mach9 (github.com/athei/mach9): Wine 11.21 for arm64 with FEX, a
-    /// pre-signed loader holding Apple's cross-architecture entitlement.
-    public static let mach9 = EngineDescriptor(
+    /// Mach9 (github.com/athei/mach9): Wine for arm64 with FEX, a pre-signed
+    /// loader holding Apple's cross-architecture entitlement. 0.4.0 is the
+    /// last build that runs on macOS 26.
+    public static let mach9v040 = EngineDescriptor(
         id: "mach9",
         version: "0.4.0",
+        wineVersion: "11.21",
         url: URL(string: "https://github.com/athei/mach9/releases/download/v0.4.0/wine-v0.4.0-macos-arm64.tar.xz")!,
         sha256: "3b81aac9b93d5652872673b400769ec525f3bc2f1f7e2ec82c9f851d0a0db05d",
         byteCount: 131_698_496,
@@ -51,7 +55,45 @@ extension EngineDescriptor {
         minimumMacOS: OperatingSystemVersion(majorVersion: 26, minorVersion: 4, patchVersion: 0),
         sourcesURL: URL(string: "https://github.com/athei/mach9/blob/v0.4.0/docs/internals.md#licences")!)
 
-    public static let current = mach9
+    /// Needs macOS 27. Its licences are also in the engine's own `share/licenses`.
+    public static let mach9v060 = EngineDescriptor(
+        id: "mach9",
+        version: "0.6.0",
+        wineVersion: "12.0-rc1",
+        url: URL(string: "https://github.com/athei/mach9/releases/download/v0.6.0/wine-v0.6.0-macos-arm64.tar.xz")!,
+        sha256: "bf09d2b5e8622a96ed50a039fe05b9cb8535e177fc9585503c1e586936f4f263",
+        byteCount: 131_739_612,
+        teamID: "WLKUUJD25W",
+        archiveRoot: "wine",
+        minimumMacOS: OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0),
+        sourcesURL: URL(string: "https://github.com/athei/mach9/blob/v0.6.0/docs/internals.md#licences")!)
+
+    /// Newest first.
+    static let known = [mach9v060, mach9v040]
+
+    /// The newest engine that runs on this macOS; the oldest one where none
+    /// does, so that the host check names the lowest macOS that works.
+    public static func newest(for system: OperatingSystemVersion) -> EngineDescriptor {
+        known.first { !system.isOlder(than: $0.minimumMacOS) } ?? mach9v040
+    }
+
+    public static let current = newest(for: ProcessInfo.processInfo.operatingSystemVersion)
+
+    /// Whether this engine is version `other` (dotted numbers) or a later one.
+    public func isAtLeast(_ other: String) -> Bool {
+        version.compare(other, options: .numeric) != .orderedAscending
+    }
+
+    /// Before 0.6.0 the translator (FEX) lost track of code that writes into
+    /// the pages it runs from, and such programs need rules of their own
+    /// (`Mach9Adapter.writableCodeRules`, Mach9 issue 262).
+    public var needsWritableCodeRules: Bool { !isAtLeast("0.6.0") }
+}
+
+extension OperatingSystemVersion {
+    func isOlder(than other: OperatingSystemVersion) -> Bool {
+        (majorVersion, minorVersion, patchVersion) < (other.majorVersion, other.minorVersion, other.patchVersion)
+    }
 }
 
 /// Paths inside an unpacked engine.
@@ -91,7 +133,7 @@ public struct EngineLayout: Sendable, Equatable {
 }
 
 /// Add-ons Wine downloads from WineHQ on demand; the engine does not ship
-/// them. Pinned to the versions this Wine (11.21) asks for.
+/// them. Pinned to the versions Wine 11.21 and 12.0-rc1 both ask for.
 public struct AddOn: Sendable, Equatable {
     public var name: String
     public var url: URL

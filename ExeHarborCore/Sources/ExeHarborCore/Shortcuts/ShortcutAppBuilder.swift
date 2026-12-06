@@ -91,9 +91,16 @@ public enum ShortcutAppBuilder {
         return app
     }
 
-    /// Rewrites only `launch.conf` of an existing shortcut (settings changed).
-    public static func updateConfig(_ text: String, in app: URL) throws {
+    /// Rewrites only `launch.conf` of an existing shortcut (settings changed),
+    /// and its link to the loader when the engine is another one than it was made with.
+    public static func updateConfig(_ text: String, loader: URL, in app: URL) throws {
         try text.write(to: app.appendingPathComponent("Contents/Resources/launch.conf"), atomically: true, encoding: .utf8)
+        let fm = FileManager.default
+        let link = app.appendingPathComponent("Contents/MacOS/loader")
+        if (try? fm.destinationOfSymbolicLink(atPath: link.path)) != loader.path {
+            try? fm.removeItem(at: link)
+            try fm.createSymbolicLink(at: link, withDestinationURL: loader)
+        }
     }
 
     /// A file name for the shortcut: the program's name, unless another

@@ -296,7 +296,7 @@ struct LogTests {
     }
 
     @Test func reportHidesTheUser() {
-        let report = DiagnosticReport.make(appVersion: "1.0.0", engine: .mach9, plan: nil,
+        let report = DiagnosticReport.make(appVersion: "1.0.0", engine: .mach9v040, plan: nil,
                                            log: "C:\\users\\alice\\AppData x /Users/alice/Library/y", home: "/Users/alice")
         #expect(!report.contains("alice"))
         #expect(report.contains("~/Library/y"))

@@ -74,6 +74,9 @@ final class Library {
     let database: AppDatabase?
     let compat: CompatDatabase
     private(set) var engine: EngineLayout?
+    /// An earlier engine was on this Mac at the start while the one this version runs with was not:
+    /// the first-run screen then asks for an update instead of welcoming.
+    private(set) var replacesEarlierEngine = false
     private(set) var engineModules: Set<String> = []
 
     private init() {
@@ -106,6 +109,7 @@ final class Library {
         if let layout = EngineInstaller.installed(descriptor, in: storage.engines) {
             useEngine(layout)
         } else {
+            replacesEarlierEngine = storage.otherEngines(than: descriptor).contains { $0.deletingLastPathComponent() == storage.engines }
             engineState = .missing
         }
     }
@@ -118,6 +122,8 @@ final class Library {
                 let layout = try await EngineInstaller.install(descriptor, into: storage.engines) { step in
                     Task { @MainActor in Library.shared.engineState = .installing(step) }
                 }
+                // What an earlier engine still runs ends here: two engines cannot share an environment.
+                for environment in environments { await ServerKeeper(layout: layout).stop(prefix: prefix(of: environment.id)) }
                 useEngine(layout)
             } catch {
                 engineState = .failed(ErrorText.describe(error))
@@ -128,9 +134,13 @@ final class Library {
     private func useEngine(_ layout: EngineLayout) {
         engine = layout
         engineModules = layout.moduleNames()
+        refreshShortcuts()
+        // An earlier engine and its template, once the shortcuts start this one and nothing runs.
+        if environments.allSatisfy({ !isRunning($0.id) }) {
+            for folder in storage.otherEngines(than: descriptor) { try? FileManager.default.removeItem(at: folder) }
+        }
         guard let store, !store.isTemplateReady else {
             engineState = .ready
-            refreshShortcuts()
             addRuntimesToTemplate()
             runQueuedFiles()
             return
@@ -140,7 +150,6 @@ final class Library {
             do {
                 try await store.prepareTemplate()
                 engineState = .ready
-                refreshShortcuts()
                 addRuntimesToTemplate()
                 runQueuedFiles()
             } catch {
@@ -184,16 +193,23 @@ final class Library {
         }
     }
 
-    /// The baseline in an environment made before it, or while it could not
-    /// be downloaded: once per environment and session, while nothing in it runs.
+    /// The engine's files in an environment made by an earlier engine, and the
+    /// baseline in one made before it or while it could not be downloaded:
+    /// once per environment and session, while nothing in it runs.
     private func bringUpToBaseline(_ environmentID: UUID) async {
         if let task = baselineRunning[environmentID] { return await task.value }
         let folder = prefix(of: environmentID)
-        guard let store, !baselineTried.contains(environmentID), !EnvironmentStore.missingBaseline(in: folder).isEmpty,
+        guard let store, !baselineTried.contains(environmentID), store.needsPreparing(folder),
               !isRunning(environmentID) else { return }
         baselineTried.insert(environmentID)
         let task = Task {
             do {
+                if !store.isSetUpByThisEngine(folder) {
+                    let name = environments.first { $0.id == environmentID }?.name ?? ""
+                    activity = String(localized: "Updating \(name) for the new engine…", bundle: AppLocale.bundle)
+                    try await store.updateForEngine(folder)
+                    logger.info("environment updated for the engine")
+                }
                 try await store.addBaseline(to: folder, step: Self.announce, progress: Self.announce)
                 logger.info("environment brought up to the baseline")
             } catch {
@@ -525,13 +541,16 @@ final class Library {
         // file the engine reads, so they reach the processes the program starts. Steam's file also
         // has the rules for the games it starts, by app id and for its Unreal games by name.
         let folder = program.executable.deletingLastPathComponent()
-        var rules = Mach9Adapter.writableCodeRules(ProgramInspector.programsWithWritableCode(in: folder))
+        let writableCodeRules = { [descriptor] (folder: URL) in
+            descriptor.needsWritableCodeRules ? Mach9Adapter.writableCodeRules(ProgramInspector.programsWithWritableCode(in: folder)) : []
+        }
+        var rules = writableCodeRules(folder)
         var file = storage.root.appendingPathComponent("rules-\(program.id.uuidString).conf")
         if identity.fileName.lowercased() == "steam.exe", facts.company?.hasPrefix("Valve") == true {
             file = storage.root.appendingPathComponent("steam-rules.conf")
             let common = folder.appendingPathComponent("steamapps/common")
             rules = [compat.steamRules] + Mach9Adapter.unrealD3D11Rules(ProgramInspector.unrealGamesWithD3D11(in: common))
-                + Mach9Adapter.writableCodeRules(ProgramInspector.programsWithWritableCode(in: common)) + rules
+                + writableCodeRules(common) + rules
         }
         let text = rules.filter { !$0.isEmpty }.joined(separator: "\n")
         if text.isEmpty {
@@ -563,7 +582,7 @@ final class Library {
         starting.insert(program.id)
         if !requirementsTried, baselineRunning[program.environmentID] != nil
             || !baselineTried.contains(program.environmentID)
-            && !EnvironmentStore.missingBaseline(in: prefix(of: program.environmentID)).isEmpty {
+            && store?.needsPreparing(prefix(of: program.environmentID)) == true {
             Task {
                 await bringUpToBaseline(program.environmentID)
                 launch(program, diagnostic: diagnostic)
@@ -631,7 +650,7 @@ final class Library {
         let config = LaunchConfig.text(command, log: storage.logs.appendingPathComponent("\(program.id.uuidString).log"))
         if let path = program.shortcutPath, FileManager.default.fileExists(atPath: path) {
             let existing = URL(fileURLWithPath: path)
-            try ShortcutAppBuilder.updateConfig(config, in: existing)
+            try ShortcutAppBuilder.updateConfig(config, loader: engine.loaderExecutable, in: existing)
             return existing
         }
         let icon = (try? PEFile(url: program.executable))?.iconData()

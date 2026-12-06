@@ -47,15 +47,21 @@ Commit the version change afterwards (`+ Release +`), and tag that commit.
 
 ## The engine
 
-The engine is pinned in `ExeHarborCore/Sources/ExeHarborCore/Engine/EngineDescriptor.swift`:
-URL, SHA-256, size and the Developer ID team of its loader. Moving to a new engine release is a
-release of ExeHarbor:
+The engines are pinned in `ExeHarborCore/Sources/ExeHarborCore/Engine/EngineDescriptor.swift`:
+URL, SHA-256, size, the Developer ID team of the loader and the first macOS each runs on. A Mac
+gets the newest one its macOS runs (0.6.0 from macOS 27, 0.4.0 on macOS 26). Moving to a new
+engine release is a release of ExeHarbor:
 
 1. Download the new `wine-v*-macos-arm64.tar.xz`, compute its SHA-256, check the loader with
    `codesign -dvvv` and `spctl -a -vv` (team, notarization, entitlements, provisioning profile).
-2. Update the descriptor, run the Core tests, and try the programs in `compat-rules.json` again.
-3. Environments made for the old engine keep working with it; a new template is made for the new
-   one. Say in the release notes what changed for existing programs.
+2. Add its descriptor in front of the list (keep the last one for each macOS still supported),
+   run the Core tests, and try the programs in `compat-rules.json` again. A rule the new engine
+   no longer needs gets `engineBelow` in its `match`.
+3. On a Mac whose macOS runs the new engine, ExeHarbor asks for the download at its next start,
+   then stops what still runs, points the shortcuts at the new engine, removes the old engine and
+   its template, makes a new template and updates each environment before a program runs in it.
+   Try that on a copy of a real library, and say in the release notes what changed for existing
+   programs.
 
 ## Upload
 

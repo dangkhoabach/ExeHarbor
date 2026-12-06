@@ -108,11 +108,25 @@ struct ActivityBanner: View {
 struct OnboardingView: View {
     private var library = Library.shared
 
+    /// With an earlier engine on this Mac the screen asks for the update instead.
+    private var title: LocalizedStringKey { library.replacesEarlierEngine ? "An Engine Update" : "Welcome to ExeHarbor" }
+    private var introduction: LocalizedStringKey {
+        library.replacesEarlierEngine
+            ? "This version of ExeHarbor runs with a newer engine: it starts programs the earlier one could not, and some run faster. It is downloaded once from its own project and checked before it is used. Your programs and environments are kept. Windows programs that are still running close when it is ready."
+            : "ExeHarbor runs Windows programs with an engine built for Apple silicon: Wine with FEX, no Rosetta. It is downloaded once from its own project and checked before it is used."
+    }
+    private var download: LocalizedStringKey { library.replacesEarlierEngine ? "Update the Engine" : "Download the Engine" }
+    private var preparing: LocalizedStringKey {
+        library.replacesEarlierEngine
+            ? "Preparing Windows for the new engine (about 30 seconds, once)…"
+            : "Preparing the first Windows environment (about 30 seconds, once)…"
+    }
+
     var body: some View {
         VStack(spacing: 16) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
-            Text("Welcome to ExeHarbor").font(.title.bold())
-            Text("ExeHarbor runs Windows programs with an engine built for Apple silicon: Wine with FEX, no Rosetta. It is downloaded once from its own project and checked before it is used.")
+            Text(title).font(.title.bold())
+            Text(introduction)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: 520)
@@ -135,7 +149,7 @@ struct OnboardingView: View {
             ProgressView()
         case .missing:
             VStack(spacing: 8) {
-                Button("Download the Engine") { library.installEngine() }
+                Button(download) { library.installEngine() }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
                 Text("Mach9 \(library.descriptor.version) · \(ByteCountFormatter.string(fromByteCount: library.descriptor.byteCount, countStyle: .file))")
@@ -157,7 +171,7 @@ struct OnboardingView: View {
             }
             .frame(width: 320)
         case .preparing:
-            ProgressView { Text("Preparing the first Windows environment (about 30 seconds, once)…") }
+            ProgressView { Text(preparing) }
                 .frame(width: 420)
         case .ready:
             EmptyView()

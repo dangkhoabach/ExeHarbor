@@ -44,11 +44,12 @@ Rosetta.
   An Unreal Engine game, Steam's too, starts with Direct3D 11: its Direct3D 12 renderer shows a
   black window on the engine (checked on Lyra, Unreal Engine 5.2). A program's page can still pick
   Direct3D 11 or 12.
-  A program whose code writes into the pages it runs from (a section of writable code in the
-  program or a DLL next to it) gets the engine's translator checking its code before every block:
-  by default the translator loses track of such code. Checked on Cảm Tốc Độ, a racing game whose
-  patch DLL works that way: it crashed while loading and when a race started, and now races at
-  71 to 87 fps with its limit at 90.
+  On macOS 26, a program whose code writes into the pages it runs from (a section of writable code
+  in the program or a DLL next to it) gets the engine's translator checking its code before every
+  block: by default that engine's translator loses track of such code. Checked on Cảm Tốc Độ, a
+  racing game whose patch DLL works that way: it crashed while loading and when a race started,
+  and then raced at 71 to 87 fps with its limit at 90. The engine for macOS 27 keeps track of such
+  code by itself, so ExeHarbor sets nothing there.
 - **Game controllers.** The engine reads controllers through SDL in a background process, and
   SDL now passes their input on there. A DualShock 4 or DualSense comes through as an Xbox
   controller, so every game that reads XInput sees it (checked with a DualShock 4 over Bluetooth:
@@ -74,10 +75,15 @@ Rosetta.
 ## How it works
 
 ExeHarbor does not translate anything itself. It downloads, checks and drives the
-[Mach9](https://github.com/athei/mach9) engine: Wine 11 built for arm64, with
+[Mach9](https://github.com/athei/mach9) engine: Wine built for arm64, with
 [FEX](https://github.com/FEX-Emu/FEX) translating x86 and x64 code, DXMT for Direct3D 10 and 11,
 vkd3d-proton for Direct3D 12 and mtld3d for Direct3D 9, all on Metal. x64 programs run as
 ARM64EC: Wine and the graphics stack run natively and only the program's own code is translated.
+
+A Mac gets the newest engine release its macOS runs: 0.6.0 (Wine 12.0-rc1) on macOS 27, and
+0.4.0 (Wine 11.21), the last one for macOS 26, there. When a version of ExeHarbor moves to a
+newer engine, it asks for that download once, replaces the earlier engine and brings each
+environment up to the new one before a program runs in it; programs and environments are kept.
 
 Wine on arm64 needs Apple's cross-architecture entitlement, which only a signed, provisioned app
 bundle can carry. The engine ships that bundle signed and notarized; ExeHarbor downloads it on
@@ -87,8 +93,8 @@ link inside the shortcut, which is how the Dock shows the program's own name and
 
 ## How fast
 
-Measured on a MacBook Pro M3 Pro with macOS 27.3, against CrossOver 26.3 (Wine x86_64 under
-Rosetta 2) on the same Mac:
+Measured on a MacBook Pro M3 Pro with macOS 27.3 and engine 0.4.0, against CrossOver 26.3 (Wine
+x86_64 under Rosetta 2) on the same Mac:
 
 | Benchmark | Windows x64 | Windows x86 | Windows ARM64 |
 |---|---|---|---|
@@ -121,8 +127,12 @@ GravityMark at 1600×900 in a window, against the Mac build on Metal (82.6 fps):
 - **WebView2 apps** (Yaak, and apps built with Tauri) open an empty window: WebView2 draws in a
   program of its own, which the switches that fix Electron do not reach. Electron apps that refuse
   unknown command-line switches (Joplin) say so at start instead of opening.
-- **Programs that need a DLL the engine lacks,** for example `WinSCard.dll` (smart cards).
+- **Programs that need a DLL the engine lacks.** On macOS 26 that includes `WinSCard.dll` (smart
+  cards, which KeePassXC loads at start); the engine for macOS 27 has it.
 - **Some Direct3D 12 programs** do not start: Direct3D 12 is the weakest part of the engine today.
+- **On macOS 27 a few installers stop at start.** The engine there loads a program at a random
+  address, as Windows does, and an installer whose relocation table is wrong then crashes: NSIS
+  installers built on Linux, such as OpenRA's. The engine for macOS 26 does not move programs.
 - **Vulkan is slow and OpenGL may not start.** Vulkan runs on the Mac's GPU through the engine's
   KosmicKrisp driver, at a fraction of the speed of Direct3D 11; pick a program's Direct3D renderer
   when it offers one.
@@ -143,7 +153,8 @@ welcome, each with the engine, macOS version and date it was checked on.
 ## Requirements
 
 - A Mac with Apple silicon.
-- macOS 26.4 or later (the engine's floor). Tested on macOS 27.3.
+- macOS 26.4 or later. macOS 27 gets the engine's current release; macOS 26 stays on the last
+  one that runs there, without the fixes made since. Tested on macOS 27.3.
 
 ## Privacy
 

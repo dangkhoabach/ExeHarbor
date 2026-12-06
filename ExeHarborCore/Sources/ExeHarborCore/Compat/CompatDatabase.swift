@@ -19,6 +19,8 @@ public struct CompatRule: Sendable, Codable, Equatable {
         /// it is for: every process the game starts holds the id, its
         /// launcher's service too.
         public var steamAppID: Int?
+        /// Applies only with an engine older than this version: what a later engine fixed.
+        public var engineBelow: String?
     }
 
     public enum Verdict: String, Sendable, Codable {
@@ -72,9 +74,12 @@ public struct CompatDatabase: Sendable {
 
     public init(rules: [CompatRule]) { self.rules = rules }
 
-    public init(json: Data) throws {
+    /// The rules of the file that hold for `engine`.
+    public init(json: Data, engine: EngineDescriptor = .current) throws {
         struct File: Decodable { var version: Int; var rules: [CompatRule] }
-        rules = try JSONDecoder().decode(File.self, from: json).rules
+        rules = try JSONDecoder().decode(File.self, from: json).rules.filter { rule in
+            rule.match.engineBelow.map { !engine.isAtLeast($0) } ?? true
+        }
     }
 
     /// Matching rules, most specific first: by SHA-256, then by name and

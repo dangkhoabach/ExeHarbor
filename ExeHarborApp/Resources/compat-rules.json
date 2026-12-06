@@ -4,23 +4,11 @@
     {
       "id": "keepassxc-winscard",
       "match": {
-        "fileName": "KeePassXC.exe"
+        "fileName": "KeePassXC.exe",
+        "engineBelow": "0.6.0"
       },
       "verdict": "broken",
       "note": "KeePassXC needs WinSCard.dll (smart cards), which the engine does not ship; it quits at start.",
-      "verified": {
-        "engine": "mach9-0.4.0",
-        "macOS": "27.3",
-        "date": "2026-11-28"
-      }
-    },
-    {
-      "id": "obsidian-blank-window",
-      "match": {
-        "fileName": "Obsidian.exe"
-      },
-      "verdict": "broken",
-      "note": "Obsidian opens an empty white window, also with --no-sandbox and --disable-gpu.",
       "verified": {
         "engine": "mach9-0.4.0",
         "macOS": "27.3",
@@ -41,22 +29,10 @@
       }
     },
     {
-      "id": "audacity4-first-start",
-      "match": {
-        "fileName": "Audacity4.exe"
-      },
-      "verdict": "issues",
-      "note": "Audacity 4 takes over 90 seconds to show its window the first time; it then works.",
-      "verified": {
-        "engine": "mach9-0.4.0",
-        "macOS": "27.3",
-        "date": "2026-11-28"
-      }
-    },
-    {
       "id": "notepadpp-menu-bar",
       "match": {
-        "fileName": "notepad++.exe"
+        "fileName": "notepad++.exe",
+        "engineBelow": "0.6.0"
       },
       "verdict": "issues",
       "note": "Notepad++ works; its menu bar wraps onto several lines and three symbols on the right show as boxes.",
