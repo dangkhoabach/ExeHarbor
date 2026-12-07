@@ -47,10 +47,10 @@ Rosetta.
   Direct3D 11 or 12.
   On macOS 26, a program whose code writes into the pages it runs from (a section of writable code
   in the program or a DLL next to it) gets the engine's translator checking its code before every
-  block: by default that engine's translator loses track of such code. Checked on Cảm Tốc Độ, a
-  racing game whose patch DLL works that way: it crashed while loading and when a race started,
-  and then raced at 71 to 87 fps with its limit at 90. The engine for macOS 27 keeps track of such
-  code by itself, so ExeHarbor sets nothing there.
+  block: by default that engine's translator loses track of such code. Checked on a racing game
+  whose patch DLL works that way: it crashed while loading and when a race started, and then
+  raced at 71 to 87 fps with its limit at 90. The engine for macOS 27 keeps track of such code by
+  itself, so ExeHarbor sets nothing there.
 - **Game controllers.** The engine reads controllers through SDL in a background process, and
   SDL now passes their input on there. A DualShock 4 or DualSense comes through as an Xbox
   controller, so every game that reads XInput sees it (checked with a DualShock 4 over Bluetooth:

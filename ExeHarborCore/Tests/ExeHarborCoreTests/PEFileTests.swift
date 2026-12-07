@@ -60,7 +60,7 @@ struct PEFileTests {
 
     @Test func findsWritableCode() throws {
         func pe(_ flags: UInt32) throws -> PEFile { try PEFile(source: DataSource(PEBuilder(sectionCharacteristics: flags).build())) }
-        #expect(try pe(0xE000_0020).hasWritableCode)   // code, executable, writable (Cam Toc Do's .mvfs)
+        #expect(try pe(0xE000_0020).hasWritableCode)   // code, executable, writable (a patch DLL's .mvfs)
         #expect(try !pe(0x6000_0020).hasWritableCode)  // ordinary code
         #expect(try !pe(0xE000_0080).hasWritableCode)  // UPX: not marked as code
         #expect(try !pe(0xE000_0040).hasWritableCode)
