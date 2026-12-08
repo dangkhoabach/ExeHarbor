@@ -16,7 +16,7 @@ ExeHarbor downloads these from their publishers when they are first needed and k
 
 | Component | From | Licence |
 |---|---|---|
-| Mach9 engine, 0.6.0 on macOS 27 (Wine 12.0-rc1) and 0.4.0 on macOS 26 (Wine 11.21): Wine, FEX, DXMT, vkd3d-proton, mtld3d, Mesa (KosmicKrisp, Zink), GStreamer | [github.com/athei/mach9](https://github.com/athei/mach9) | Zlib for Mach9's own code; Wine, DXMT, vkd3d-proton and GStreamer under the GNU LGPL; FEX and Mesa under MIT. Mach9 lists the source of each GNU-licensed part (licences of [0.6.0](https://github.com/athei/mach9/blob/v0.6.0/docs/internals.md#licences) and of [0.4.0](https://github.com/athei/mach9/blob/v0.4.0/docs/internals.md#licences)). |
+| Mach9 engine, 0.7.0 on macOS 27 (Wine 12.0-rc1) and 0.4.0 on macOS 26 (Wine 11.21): Wine, FEX, DXMT, vkd3d-proton, mtld3d, Mesa (KosmicKrisp, Zink), GStreamer | [github.com/athei/mach9](https://github.com/athei/mach9) | Zlib for Mach9's own code; Wine, DXMT, vkd3d-proton and GStreamer under the GNU LGPL; FEX and Mesa under MIT. Mach9 lists the source of each GNU-licensed part (licences of [0.7.0](https://github.com/athei/mach9/blob/v0.7.0/docs/internals.md#licences) and of [0.4.0](https://github.com/athei/mach9/blob/v0.4.0/docs/internals.md#licences)). |
 | Wine Mono 11.3.0 | [dl.winehq.org](https://dl.winehq.org/wine/wine-mono/) | MIT and others (see the package) |
 | Wine Gecko 2.47.4 | [dl.winehq.org](https://dl.winehq.org/wine/wine-gecko/) | MPL 2.0 |
 | Microsoft Visual C++ Redistributable | Microsoft | Microsoft software licence |

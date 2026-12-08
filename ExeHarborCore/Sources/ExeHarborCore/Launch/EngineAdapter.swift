@@ -14,7 +14,7 @@ public protocol EngineAdapter: Sendable {
     func command(for plan: LaunchPlan, prefix: URL) -> LaunchCommand
 }
 
-/// Mach9 0.4.0 and 0.6.0. Every variable here was checked on both builds.
+/// Mach9 0.4.0 and 0.7.0. Every variable here was checked on both builds.
 public struct Mach9Adapter: EngineAdapter {
     public let layout: EngineLayout
 

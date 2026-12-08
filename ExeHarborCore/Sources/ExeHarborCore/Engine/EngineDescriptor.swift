@@ -56,20 +56,20 @@ extension EngineDescriptor {
         sourcesURL: URL(string: "https://github.com/athei/mach9/blob/v0.4.0/docs/internals.md#licences")!)
 
     /// Needs macOS 27. Its licences are also in the engine's own `share/licenses`.
-    public static let mach9v060 = EngineDescriptor(
+    public static let mach9v070 = EngineDescriptor(
         id: "mach9",
-        version: "0.6.0",
+        version: "0.7.0",
         wineVersion: "12.0-rc1",
-        url: URL(string: "https://github.com/athei/mach9/releases/download/v0.6.0/wine-v0.6.0-macos-arm64.tar.xz")!,
-        sha256: "bf09d2b5e8622a96ed50a039fe05b9cb8535e177fc9585503c1e586936f4f263",
-        byteCount: 131_739_612,
+        url: URL(string: "https://github.com/athei/mach9/releases/download/v0.7.0/wine-v0.7.0-macos-arm64.tar.xz")!,
+        sha256: "b161147e6e01605fc6245657f7b8875d249e3a03c0676191186a72c6a51a5fe9",
+        byteCount: 131_846_212,
         teamID: "WLKUUJD25W",
         archiveRoot: "wine",
         minimumMacOS: OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0),
-        sourcesURL: URL(string: "https://github.com/athei/mach9/blob/v0.6.0/docs/internals.md#licences")!)
+        sourcesURL: URL(string: "https://github.com/athei/mach9/blob/v0.7.0/docs/internals.md#licences")!)
 
     /// Newest first.
-    static let known = [mach9v060, mach9v040]
+    static let known = [mach9v070, mach9v040]
 
     /// The newest engine that runs on this macOS; the oldest one where none
     /// does, so that the host check names the lowest macOS that works.
@@ -114,7 +114,7 @@ public struct EngineLayout: Sendable, Equatable {
         let fm = FileManager.default
         var names = Set<String>()
         var folders = ["lib/wine/aarch64-windows", "lib/wine/i386-windows"].map { root.appendingPathComponent($0) }
-        for tree in ["lib/wine/d3d9", "lib/wine/dxgi"] {
+        for tree in ["lib/wine/d3d8", "lib/wine/d3d9", "lib/wine/dxgi"] {
             let base = root.appendingPathComponent(tree)
             for impl in (try? fm.contentsOfDirectory(atPath: base.path)) ?? [] {
                 folders.append(base.appendingPathComponent(impl))

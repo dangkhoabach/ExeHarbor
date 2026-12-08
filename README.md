@@ -81,7 +81,7 @@ ExeHarbor does not translate anything itself. It downloads, checks and drives th
 vkd3d-proton for Direct3D 12 and mtld3d for Direct3D 9, all on Metal. x64 programs run as
 ARM64EC: Wine and the graphics stack run natively and only the program's own code is translated.
 
-A Mac gets the newest engine release its macOS runs: 0.6.0 (Wine 12.0-rc1) on macOS 27, and
+A Mac gets the newest engine release its macOS runs: 0.7.0 (Wine 12.0-rc1) on macOS 27, and
 0.4.0 (Wine 11.21), the last one for macOS 26, there. When a version of ExeHarbor moves to a
 newer engine, it asks for that download once, replaces the earlier engine and brings each
 environment up to the new one before a program runs in it; programs and environments are kept.
@@ -131,9 +131,6 @@ GravityMark at 1600×900 in a window, against the Mac build on Metal (82.6 fps):
 - **Programs that need a DLL the engine lacks.** On macOS 26 that includes `WinSCard.dll` (smart
   cards, which KeePassXC loads at start); the engine for macOS 27 has it.
 - **Some Direct3D 12 programs** do not start: Direct3D 12 is the weakest part of the engine today.
-- **On macOS 27 a few installers stop at start.** The engine there loads a program at a random
-  address, as Windows does, and an installer whose relocation table is wrong then crashes: NSIS
-  installers built on Linux, such as OpenRA's. The engine for macOS 26 does not move programs.
 - **Vulkan is slow and OpenGL may not start.** Vulkan runs on the Mac's GPU through the engine's
   KosmicKrisp driver, at a fraction of the speed of Direct3D 11; pick a program's Direct3D renderer
   when it offers one.

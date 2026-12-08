@@ -49,7 +49,7 @@ Commit the version change afterwards (`+ Release +`), and tag that commit.
 
 The engines are pinned in `ExeHarborCore/Sources/ExeHarborCore/Engine/EngineDescriptor.swift`:
 URL, SHA-256, size, the Developer ID team of the loader and the first macOS each runs on. A Mac
-gets the newest one its macOS runs (0.6.0 from macOS 27, 0.4.0 on macOS 26). Moving to a new
+gets the newest one its macOS runs (0.7.0 from macOS 27, 0.4.0 on macOS 26). Moving to a new
 engine release is a release of ExeHarbor:
 
 1. Download the new `wine-v*-macos-arm64.tar.xz`, compute its SHA-256, check the loader with
@@ -65,8 +65,9 @@ engine release is a release of ExeHarbor:
 
 After unpacking an engine, the installer has macOS check each of its libraries once. A library
 that was never loaded costs its first program 0.1–1 s, and Steam's web helper locked up when it
-paid that during its first start. To see the difference, start Steam on a fresh copy of the
-engine folder: without that pass the first start usually hangs, the second never does.
+paid that during its first start. Mach9 0.7.0 fixed that lock in the engine; 0.4.0, the engine of
+macOS 26, still has it. To see the difference there, start Steam on a fresh copy of the 0.4.0
+folder: without that pass the first start usually hangs, the second never does.
 
 ## Upload
 

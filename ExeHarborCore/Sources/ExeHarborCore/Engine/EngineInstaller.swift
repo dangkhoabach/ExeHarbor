@@ -109,8 +109,9 @@ public enum EngineInstaller {
 
     /// macOS checks a new library the first time a program loads it, 0.1–1 s
     /// for each. A program that pays this in the middle of its start can lock
-    /// up: Steam's web helper did on its first start after an install, with
-    /// either engine. Asking to map a library as code has the system check it
+    /// up: Steam's web helper did on its first start after an install, on
+    /// Mach9 0.4.0 and 0.6.0 (0.7.0 fixed the lock itself, and macOS 26 stays on
+    /// 0.4.0). Asking to map a library as code has the system check it
     /// now; nothing of the library runs, and whether the mapping is granted
     /// does not matter. On macOS 27.3 this takes 3 s for the whole engine.
     static func letSystemCheckLibraries(in root: URL) {
