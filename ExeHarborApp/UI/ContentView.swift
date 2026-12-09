@@ -7,6 +7,8 @@ struct ContentView: View {
     @Bindable private var navigation = AppNavigationState.shared
     @Bindable private var library = Library.shared
     @FocusState private var sidebarFocused: Bool
+    // A sheet on macOS does not get the window's `\.locale` override: passed on by hand.
+    @Environment(\.locale) private var locale
 
     private var selection: SidebarSection { navigation.sidebarSelection ?? .programs }
 
@@ -43,7 +45,7 @@ struct ContentView: View {
         .frame(minWidth: 820, minHeight: 540)
         .onAppear { sidebarFocused = true }
         .onChange(of: navigation.sidebarSelection) { _, _ in sidebarFocused = true }
-        .sheet(item: $library.inspection) { InspectionSheet(inspection: $0) }
+        .sheet(item: $library.inspection) { InspectionSheet(inspection: $0).environment(\.locale, locale) }
         .alert("Something went wrong", isPresented: Binding(get: { library.errorMessage != nil },
                                                             set: { if !$0 { library.errorMessage = nil } })) {
             Button("OK", role: .cancel) {}
