@@ -1,5 +1,7 @@
 # ExeHarbor
 
+![The VLC installer dropped onto ExeHarbor, run through its setup, and VLC in the library](docs/screenshots/open-and-run.webp)
+
 Windows programs on your Mac, as Mac apps. A native macOS app (Swift, SwiftUI) for Apple silicon
 that installs and runs Windows programs with an engine built for arm64: Wine with FEX, no
 Rosetta.
