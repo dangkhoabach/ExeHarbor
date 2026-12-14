@@ -56,20 +56,20 @@ extension EngineDescriptor {
         sourcesURL: URL(string: "https://github.com/athei/mach9/blob/v0.4.0/docs/internals.md#licences")!)
 
     /// Needs macOS 27. Its licences are also in the engine's own `share/licenses`.
-    public static let mach9v070 = EngineDescriptor(
+    public static let mach9v080 = EngineDescriptor(
         id: "mach9",
-        version: "0.7.0",
-        wineVersion: "12.0-rc1",
-        url: URL(string: "https://github.com/athei/mach9/releases/download/v0.7.0/wine-v0.7.0-macos-arm64.tar.xz")!,
-        sha256: "b161147e6e01605fc6245657f7b8875d249e3a03c0676191186a72c6a51a5fe9",
-        byteCount: 131_846_212,
+        version: "0.8.0",
+        wineVersion: "12.0-rc2",
+        url: URL(string: "https://github.com/athei/mach9/releases/download/v0.8.0/wine-v0.8.0-macos-arm64.tar.xz")!,
+        sha256: "59ad449a083849a3e08cd6211b73f41812b4a6764be35bd067bdaab1c39b440c",
+        byteCount: 114_826_688,
         teamID: "WLKUUJD25W",
         archiveRoot: "wine",
         minimumMacOS: OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0),
-        sourcesURL: URL(string: "https://github.com/athei/mach9/blob/v0.7.0/docs/internals.md#licences")!)
+        sourcesURL: URL(string: "https://github.com/athei/mach9/blob/v0.8.0/docs/internals.md#licences")!)
 
     /// Newest first.
-    static let known = [mach9v070, mach9v040]
+    static let known = [mach9v080, mach9v040]
 
     /// The newest engine that runs on this macOS; the oldest one where none
     /// does, so that the host check names the lowest macOS that works.
@@ -104,7 +104,13 @@ public struct EngineLayout: Sendable, Equatable {
 
     public var wine: URL { root.appendingPathComponent("bin/wine") }
     public var wineserver: URL { root.appendingPathComponent("bin/wineserver") }
-    public var loaderApp: URL { root.appendingPathComponent("lib/wine/aarch64-unix/wine.app") }
+    /// From Mach9 0.8.0 the loader app holds the whole tree and sits at the
+    /// root, where `bin`, `lib` and `share` link into it; before, it sat in
+    /// `lib/wine/aarch64-unix`.
+    public var loaderApp: URL {
+        let atRoot = root.appendingPathComponent("wine.app")
+        return FileManager.default.fileExists(atPath: atRoot.path) ? atRoot : root.appendingPathComponent("lib/wine/aarch64-unix/wine.app")
+    }
     /// The loader's executable itself: a symlink to it named after a program
     /// makes macOS show that name in the Dock and ⌘Tab.
     public var loaderExecutable: URL { loaderApp.appendingPathComponent("Contents/MacOS/wine") }
