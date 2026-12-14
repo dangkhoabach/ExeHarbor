@@ -38,11 +38,12 @@ Rosetta.
   and clears them. A program that draws with Direct3D or Vulkan, also through a DLL next to it as
   game engines do, is marked as a game, so macOS turns on Game Mode when it runs full screen.
 - **Works around what the engine does differently from Windows, by class of program.**
-  Electron and other Chromium apps (Obsidian, Discord, Bitwarden) get their GPU work in their own
-  process, so their window is not left empty; installers built with electron-builder no longer give
-  up on the engine's PowerShell stub; .NET 5 and later read text through Windows' NLS; a program
-  that loads Direct3D 12 by name and can also draw with Direct3D 11 or Vulkan (Godot) is kept off
-  Direct3D 12. An installer made for x64 Windows only gets a pointer to the program's ARM64 build.
+  Electron and other Chromium apps (Obsidian, Discord, Bitwarden) run without Chromium's sandbox,
+  and on macOS 26 get their GPU work in their own process, so their window is not left empty;
+  installers built with electron-builder no longer give up on the engine's PowerShell stub; .NET 5
+  and later read text through Windows' NLS; a program that loads Direct3D 12 by name and can also
+  draw with Direct3D 11 or Vulkan (Godot) is kept off Direct3D 12. An installer made for x64
+  Windows only gets a pointer to the program's ARM64 build.
   Each of these was checked on the program that showed it, against CrossOver 26.3 on the same Mac.
   An Unreal Engine game, Steam's too, starts with Direct3D 11: its Direct3D 12 renderer shows a
   black window on the engine (checked on Lyra, Unreal Engine 5.2). A program's page can still pick
@@ -127,9 +128,10 @@ GravityMark at 1600×900 in a window, against the Mac build on Metal (82.6 fps):
 
 - **Kernel-level anti-cheat** (Easy Anti-Cheat, BattlEye, Vanguard and the like) and anything
   else that needs a Windows driver. ExeHarbor says so before the first run.
-- **WebView2 apps** (Yaak, and apps built with Tauri) open an empty window: WebView2 draws in a
-  program of its own, which the switches that fix Electron do not reach. Electron apps that refuse
-  unknown command-line switches (Joplin) say so at start instead of opening.
+- **WebView2 apps** (Yaak, and apps built with Tauri) open an empty window: on macOS 26 WebView2
+  draws in a program of its own, which the switches that fix Electron do not reach; on macOS 27
+  that program stops a few seconds after it starts. On macOS 26, Electron apps that refuse unknown
+  command-line switches (Joplin) say so at start instead of opening.
 - **Programs that need a DLL the engine lacks.** On macOS 26 that includes `WinSCard.dll` (smart
   cards, which KeePassXC loads at start); the engine for macOS 27 has it.
 - **Some Direct3D 12 programs** do not start: Direct3D 12 is the weakest part of the engine today.

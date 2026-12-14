@@ -150,15 +150,37 @@ struct AdapterTests {
 
     @Test func chromiumGetsItsGPUInProcess() {
         var chromium = plan("/P/drive_c/App/Obsidian.exe")
+        chromium.drawsWithChromium = true
         chromium.chromiumGPUInProcess = true
         #expect(adapter.command(for: chromium, prefix: prefix).environment["WINE_COMPATDB"] == "exe=Obsidian.exe;arguments=--in-process-gpu;arguments=--no-sandbox")
         var squirrel = plan("/P/drive_c/users/me/AppData/Local/Discord/Update.exe")
         squirrel.arguments = ["--processStart", "Discord.exe"]
+        squirrel.drawsWithChromium = true
         squirrel.chromiumGPUInProcess = true
         #expect(adapter.command(for: squirrel, prefix: prefix).environment["WINE_COMPATDB"] == "exe=Discord.exe;arguments=--in-process-gpu;arguments=--no-sandbox")
         chromium.graphics = .wined3d
         #expect(adapter.command(for: chromium, prefix: prefix).environment["WINE_COMPATDB"]
             == "exe=Obsidian.exe;d3d9=wined3d;dxgi=wined3d;arguments=--in-process-gpu;arguments=--no-sandbox")
+        chromium.graphics = .automatic
+        chromium.chromiumGPUInProcess = false
+        #expect(adapter.command(for: chromium, prefix: prefix).environment["WINE_COMPATDB"] == "exe=Obsidian.exe;arguments=--no-sandbox")
+    }
+
+    /// From Mach9 0.8.0 Chromium's GPU process draws into the program's window; 0.4.0 needs it in process.
+    @Test func chromiumKeepsItsGPUProcessOnEnginesThatDrawForIt() {
+        var chromium = ProgramFacts(name: "Obsidian", isGUI: true, graphics: [], installer: nil, risks: [])
+        chromium.drawsWithChromium = true
+        let obsidian = URL(fileURLWithPath: "/P/drive_c/App/Obsidian.exe")
+        let old = LaunchPlanner.plan(for: obsidian, facts: chromium, rules: [], engine: .mach9v040)
+        #expect(old.drawsWithChromium && old.chromiumGPUInProcess)
+        #expect(old.reasons.contains { $0.value == "--in-process-gpu --no-sandbox" })
+        let new = LaunchPlanner.plan(for: obsidian, facts: chromium, rules: [], engine: .mach9v080)
+        #expect(new.drawsWithChromium && !new.chromiumGPUInProcess)
+        #expect(new.reasons.contains { $0.value == "--no-sandbox" })
+        chromium.drawsWithChromium = false
+        #expect(!LaunchPlanner.plan(for: obsidian, facts: chromium, rules: [], engine: .mach9v040).drawsWithChromium)
+        #expect(!EngineDescriptor.mach9v040.drawsIntoOtherProcessesWindows)
+        #expect(EngineDescriptor.mach9v080.drawsIntoOtherProcessesWindows)
     }
 
     @Test func d3d12IsHiddenFromProgramsThatCanDrawAnotherWay() {

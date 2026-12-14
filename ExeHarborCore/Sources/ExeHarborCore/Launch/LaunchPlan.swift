@@ -36,8 +36,12 @@ public struct LaunchPlan: Sendable, Equatable {
     /// Frames per second DXMT paces presentation to (D3D10/11); nil leaves the display's rate.
     public var maxFrameRate: Int?
     public var reasons: [Reason]
+    /// It draws with Chromium (ProgramFacts.drawsWithChromium): it runs without
+    /// Chromium's sandbox.
+    public var drawsWithChromium = false
     /// Chromium's GPU work in the program's own process (`--in-process-gpu`),
-    /// so what it draws shows in the window (ProgramFacts.drawsWithChromium).
+    /// so what it draws shows in the window, on an engine that cannot draw
+    /// into another process's window.
     public var chromiumGPUInProcess = false
     /// d3d12.dll fails to load, so a program that can draw another way does:
     /// D3D12 is the weakest part of the engine, D3D11 on DXMT its strongest.
@@ -75,7 +79,7 @@ public struct UserOverrides: Sendable, Equatable, Codable {
 public enum LaunchPlanner {
     /// User choice > the most specific compatibility rule > what the file says.
     public static func plan(for executable: URL, facts: ProgramFacts, rules: [CompatRule],
-                            overrides: UserOverrides = UserOverrides()) -> LaunchPlan {
+                            overrides: UserOverrides = UserOverrides(), engine: EngineDescriptor = .current) -> LaunchPlan {
         var reasons: [LaunchPlan.Reason] = []
         let rule = rules.first { $0.set != nil }
         let ruleNote = rule.map { "\($0.id): \($0.note)" } ?? ""
@@ -133,9 +137,13 @@ public enum LaunchPlanner {
             reasons.append(.init(setting: "arguments", value: "-dx11", source: graphics == .automatic ? .inspection : .user,
                                  note: "Unreal Engine: its Direct3D 12 renderer stays black on this engine, its Direct3D 11 one draws"))
         }
-        if facts.drawsWithChromium {
+        let chromiumGPUInProcess = facts.drawsWithChromium && !engine.drawsIntoOtherProcessesWindows
+        if chromiumGPUInProcess {
             reasons.append(.init(setting: "arguments", value: "--in-process-gpu --no-sandbox", source: .inspection,
                                  note: "Chromium: its GPU process draws into a window the Mac driver does not show"))
+        } else if facts.drawsWithChromium {
+            reasons.append(.init(setting: "arguments", value: "--no-sandbox", source: .inspection,
+                                 note: "Chromium: its sandbox stops at the engine's checks"))
         }
 
         return LaunchPlan(
@@ -148,7 +156,8 @@ public enum LaunchPlanner {
             metalHUD: overrides.metalHUD ?? false,
             maxFrameRate: overrides.maxFrameRate,
             reasons: reasons,
-            chromiumGPUInProcess: facts.drawsWithChromium,
+            drawsWithChromium: facts.drawsWithChromium,
+            chromiumGPUInProcess: chromiumGPUInProcess,
             hidesD3D12: hidesD3D12,
             unrealD3D11: unrealD3D11)
     }

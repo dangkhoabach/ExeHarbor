@@ -88,6 +88,11 @@ extension EngineDescriptor {
     /// the pages it runs from, and such programs need rules of their own
     /// (`Mach9Adapter.writableCodeRules`, Mach9 issue 262).
     public var needsWritableCodeRules: Bool { !isAtLeast("0.6.0") }
+
+    /// From 0.8.0 the engine draws into a window of another process (Mach9
+    /// issues 247 and 255), so Chromium's GPU process can draw for the
+    /// program's window and needs no `--in-process-gpu`.
+    public var drawsIntoOtherProcessesWindows: Bool { isAtLeast("0.8.0") }
 }
 
 extension OperatingSystemVersion {

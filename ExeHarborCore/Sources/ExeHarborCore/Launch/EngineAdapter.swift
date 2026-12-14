@@ -40,7 +40,10 @@ public struct Mach9Adapter: EngineAdapter {
         if plan.unrealD3D11, !plan.isInstallerPackage { settings.append("arguments=-dx11") }
         // No Chromium sandbox either: Wine is no security boundary, and Chromium's ARM64 builds
         // stop at its checks (Bitwarden's portable build crashes with a breakpoint without it).
-        if plan.chromiumGPUInProcess, !plan.isInstallerPackage { settings += ["arguments=--in-process-gpu", "arguments=--no-sandbox"] }
+        if plan.drawsWithChromium, !plan.isInstallerPackage {
+            if plan.chromiumGPUInProcess { settings.append("arguments=--in-process-gpu") }
+            settings.append("arguments=--no-sandbox")
+        }
         // Squirrel's Update.exe (Discord, Slack…) starts the program it names after --processStart.
         let target = plan.arguments.firstIndex(of: "--processStart").flatMap { plan.arguments.indices.contains($0 + 1) ? plan.arguments[$0 + 1] : nil }
         if !settings.isEmpty { env["WINE_COMPATDB"] = (["exe=\(target ?? exeName)"] + settings).joined(separator: ";") }
