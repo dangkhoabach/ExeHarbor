@@ -35,6 +35,9 @@ final class Library {
         let name: String
         let environmentID: UUID
         let startedAt: Date
+        /// Its row in the launch history: the end goes to this launch, not to
+        /// the program's latest one, which may be another start of it.
+        let launchID: Int64?
     }
 
     private(set) var engineState: EngineState = .checking
@@ -667,16 +670,14 @@ final class Library {
     }
 
     private func started(_ pid: pid_t, program: ProgramRecord, at date: Date, log: URL) {
-        running.append(Running(id: pid, programID: program.id, name: program.name, environmentID: program.environmentID, startedAt: date))
-        let record = try? database?.insert(LaunchRecord(programID: program.id, startedAt: date, logPath: log.path))
-        if record != nil { reload() }
+        let launchID = (try? database?.insert(LaunchRecord(programID: program.id, startedAt: date, logPath: log.path)))?.id
+        running.append(Running(id: pid, programID: program.id, name: program.name, environmentID: program.environmentID,
+                               startedAt: date, launchID: launchID))
+        if launchID != nil { reload() }
         Task {
             let ms = await WindowWatcher.firstWindow(of: pid, orNewWindowUnder: storage.engines.path + "/", since: date)
             starting.remove(program.id)
-            if let ms, var record {
-                record.firstWindowMs = ms
-                try? database?.update(record)
-            }
+            if let ms, let launchID { try? database?.setFirstWindow(ofLaunch: launchID, ms: ms) }
         }
     }
 
@@ -684,12 +685,11 @@ final class Library {
         guard let item = running.first(where: { $0.id == pid }) else { return }
         running.removeAll { $0.id == pid }
         if let programID = item.programID { starting.remove(programID) }
-        guard let programID = item.programID,
-              var last = (try? database?.launches(of: programID, limit: 1))?.first, last.endedAt == nil else { return }
-        last.endedAt = Date()
-        try? database?.update(last)
+        guard let launchID = item.launchID,
+              let launch = try? database?.launch(launchID), launch.endedAt == nil else { return }
+        try? database?.setEnded(launch: launchID, at: Date())
         // Gone within seconds without a window: say so, instead of nothing happening.
-        if last.firstWindowMs == nil, Date().timeIntervalSince(last.startedAt) < 15 {
+        if launch.firstWindowMs == nil, Date().timeIntervalSince(launch.startedAt) < 15 {
             errorMessage = String(localized: "\(item.name) closed right after it started, without showing a window. Open it in Programs and choose Run with Diagnostics to see why.", bundle: AppLocale.bundle)
         }
     }

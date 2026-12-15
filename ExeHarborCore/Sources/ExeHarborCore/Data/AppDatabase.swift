@@ -219,6 +219,21 @@ public final class AppDatabase: Sendable {
         try writer.write { try launch.update($0) }
     }
 
+    /// One column each: the first window and the end of a launch are found by
+    /// two tasks at different times, and a whole-record write from either put
+    /// back what the other had already stored (a launch with no end).
+    public func setFirstWindow(ofLaunch id: Int64, ms: Int) throws {
+        try writer.write { try $0.execute(sql: "UPDATE launch SET firstWindowMs = ? WHERE id = ?", arguments: [ms, id]) }
+    }
+
+    public func setEnded(launch id: Int64, at date: Date) throws {
+        try writer.write { try $0.execute(sql: "UPDATE launch SET endedAt = ? WHERE id = ?", arguments: [date, id]) }
+    }
+
+    public func launch(_ id: Int64) throws -> LaunchRecord? {
+        try writer.read { try LaunchRecord.fetchOne($0, key: id) }
+    }
+
     public func launches(of programID: UUID, limit: Int = 20) throws -> [LaunchRecord] {
         try writer.read {
             try LaunchRecord.filter(Column("programID") == programID).order(Column("startedAt").desc).limit(limit).fetchAll($0)

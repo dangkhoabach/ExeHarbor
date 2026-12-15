@@ -102,6 +102,26 @@ struct ShortcutTests {
 
 @Suite("Storage")
 struct StorageTests {
+    @Test func launchEndAndFirstWindowKeepEachOther() throws {
+        let db = try AppDatabase()
+        let env = EnvironmentRecord(name: "Default", engine: "mach9-0.8.0", isDefault: true)
+        try db.save(env)
+        let program = ProgramRecord(environmentID: env.id, name: "Game", executablePath: "/x/game.exe", graphics: "direct3D11")
+        try db.save(program)
+        let first = try #require(try db.insert(LaunchRecord(programID: program.id)).id)
+        let second = try #require(try db.insert(LaunchRecord(programID: program.id)).id)
+        // Ended first, its window stored after: both stay.
+        let end = Date()
+        try db.setEnded(launch: first, at: end)
+        try db.setFirstWindow(ofLaunch: first, ms: 44_660)
+        let stored = try #require(try db.launch(first))
+        #expect(stored.firstWindowMs == 44_660)
+        #expect(abs(try #require(stored.endedAt).timeIntervalSince(end)) < 0.01)
+        // The other start of the same program is untouched.
+        let other = try #require(try db.launch(second))
+        #expect(other.endedAt == nil && other.firstWindowMs == nil)
+    }
+
     @Test func databaseRoundTripAndCascade() throws {
         let db = try AppDatabase()
         let env = EnvironmentRecord(name: "Default", engine: "mach9-0.4.0", isDefault: true)

@@ -13,6 +13,9 @@ enum WindowWatcher {
     static func firstWindow(of pid: pid_t, orNewWindowUnder folder: String, since start: Date, timeout: TimeInterval = 180) async -> Int? {
         let earlier = Set(windows().compactMap { $0[kCGWindowNumber as String] as? Int })
         while Date().timeIntervalSince(start) < timeout {
+            // Its process gone, a window from then on is another start's: a program quit
+            // after a minute without a window took the next start's window as its own.
+            guard isAlive(pid) else { return nil }
             let found = windows().contains { window in
                 guard let owner = window[kCGWindowOwnerPID as String] as? pid_t,
                       window[kCGWindowLayer as String] as? Int == 0,
@@ -26,6 +29,10 @@ enum WindowWatcher {
             try? await Task.sleep(for: .milliseconds(50))
         }
         return nil
+    }
+
+    private static func isAlive(_ pid: pid_t) -> Bool {
+        kill(pid, 0) == 0
     }
 
     private static func windows() -> [[String: Any]] {
