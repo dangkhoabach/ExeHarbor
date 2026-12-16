@@ -189,8 +189,12 @@ extension View {
                            isPresented: Binding(get: { removing.wrappedValue != nil }, set: { if !$0 { removing.wrappedValue = nil } }),
                            presenting: removing.wrappedValue) { program in
             Button("Remove \(program.name) from Library", role: .destructive) { Library.shared.remove(program) }
-        } message: { _ in
-            Text("Its Mac shortcut and compiled shaders are removed. The program stays installed in its environment, with its files on drive C:; deleting the environment in Environments removes those.")
+        } message: { program in
+            if program.steamAppID != nil {
+                Text("Its Mac shortcut and compiled shaders are removed. The game stays installed in Steam, and comes back here only if Steam installs it again.")
+            } else {
+                Text("Its Mac shortcut and compiled shaders are removed. The program stays installed in its environment, with its files on drive C:; deleting the environment in Environments removes those.")
+            }
         }
     }
 }
@@ -211,6 +215,7 @@ struct ProgramDetailView: View {
     private var environment: EnvironmentRecord? { library.environments.first { $0.id == program.environmentID } }
     private var launches: [LaunchRecord] { (try? library.database?.launches(of: program.id)) ?? [] }
     private var findings: [LogFinding] { LogExplainer.findings(in: log) }
+    private var isSteamGame: Bool { program.steamAppID != nil }
     /// A 3D program, or Steam, which starts games.
     private var drawsGames: Bool {
         !program.graphicsAPIs.isDisjoint(with: Library.threeD)
@@ -246,16 +251,19 @@ struct ProgramDetailView: View {
                     Label("An external display is driven at \(display.pixelWidth)×\(display.pixelHeight) pixels at \(Int(display.refreshRate.rounded())) Hz. With a game running, macOS has restarted (kernel panic) at such loads: turn HiDPI off for it or lower its resolution, or play on the built-in display. In the game, Windowed Borderless keeps the display's mode as it is.", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)
                 }
-                Picker("Direct3D", selection: overrideBinding(\.graphics, default: .automatic)) {
-                    Text("Automatic (Metal)").tag(GraphicsBackend.automatic)
-                    Text("Direct3D 11 (DXMT, fastest)").tag(GraphicsBackend.direct3D11)
-                    Text("Direct3D 12 (vkd3d-proton)").tag(GraphicsBackend.direct3D12)
-                    Text("wined3d (most compatible, slower)").tag(GraphicsBackend.wined3d)
-                }
-                Toggle("Fast synchronization (msync)", isOn: overrideBinding(\.msync, default: true))
-                Picker("Processor cores reported", selection: overrideBinding(\.cpuCount, default: nil)) {
-                    Text("All").tag(Int?.none)
-                    ForEach([1, 2, 4, 6, 8], id: \.self) { Text(verbatim: "\($0)").tag(Int?.some($0)) }
+                // Steam starts its games with its own command: only what reaches a game through Steam's rules file.
+                if !isSteamGame {
+                    Picker("Direct3D", selection: overrideBinding(\.graphics, default: .automatic)) {
+                        Text("Automatic (Metal)").tag(GraphicsBackend.automatic)
+                        Text("Direct3D 11 (DXMT, fastest)").tag(GraphicsBackend.direct3D11)
+                        Text("Direct3D 12 (vkd3d-proton)").tag(GraphicsBackend.direct3D12)
+                        Text("wined3d (most compatible, slower)").tag(GraphicsBackend.wined3d)
+                    }
+                    Toggle("Fast synchronization (msync)", isOn: overrideBinding(\.msync, default: true))
+                    Picker("Processor cores reported", selection: overrideBinding(\.cpuCount, default: nil)) {
+                        Text("All").tag(Int?.none)
+                        ForEach([1, 2, 4, 6, 8], id: \.self) { Text(verbatim: "\($0)").tag(Int?.some($0)) }
+                    }
                 }
                 Picker("Frame rate limit", selection: overrideBinding(\.maxFrameRate, default: nil)) {
                     Text("Off").tag(Int?.none)
@@ -264,13 +272,15 @@ struct ProgramDetailView: View {
                 if overlayAdded {
                     Toggle("Show the Performance Overlay (frame rate, CPU, GPU, temperature)", isOn: overrideBinding(\.metalHUD, default: false))
                 }
-                TextField("Arguments", text: $argumentsText)
-                    .onSubmit {
-                        var overrides = program.overrides
-                        let parts = argumentsText.split(separator: " ").map(String.init)
-                        overrides.arguments = parts.isEmpty ? nil : parts
-                        library.setOverrides(overrides, for: program)
-                    }
+                if !isSteamGame {
+                    TextField("Arguments", text: $argumentsText)
+                        .onSubmit {
+                            var overrides = program.overrides
+                            let parts = argumentsText.split(separator: " ").map(String.init)
+                            overrides.arguments = parts.isEmpty ? nil : parts
+                            library.setOverrides(overrides, for: program)
+                        }
+                }
                 if !program.graphics.isEmpty {
                     LabeledContent("Detected graphics") {
                         Text(verbatim: GraphicsNames.list(program.graphicsAPIs))
@@ -278,8 +288,13 @@ struct ProgramDetailView: View {
                 }
                 Text("The frame rate limit applies to Direct3D 10 and 11 and should divide the display's refresh rate: 60 or 40 at 120 Hz, 85 at 170 Hz. For Steam it applies to the games Steam starts.")
                     .font(.caption).foregroundStyle(.secondary)
-                Text("Settings apply the next time it starts. msync and the core count apply when its environment starts anew.")
-                    .font(.caption).foregroundStyle(.secondary)
+                if isSteamGame {
+                    Text("Steam starts this game, with the settings of Steam's page. The frame rate limit and the overlay here are this game's own, and win over Steam's. Its arguments are its launch options in Steam.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text("Settings apply the next time it starts. msync and the core count apply when its environment starts anew.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             if shaderBytes > 0 {
                 Section("Shader Cache") {
@@ -318,10 +333,14 @@ struct ProgramDetailView: View {
             Section("Troubleshooting") {
                 ForEach(findings, id: \.self) { FindingRow(finding: $0, environmentID: program.environmentID) }
                 HStack {
-                    Button("Run with Diagnostics") { library.launch(program, diagnostic: true) }
+                    if !isSteamGame {
+                        Button("Run with Diagnostics") { library.launch(program, diagnostic: true) }
+                    }
                     Button("Copy Report") {
+                        // A Steam game runs with Steam's command, and writes to Steam's log.
+                        let planned = isSteamGame ? library.steamClient(in: program.environmentID) ?? program : program
                         let report = DiagnosticReport.make(appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
-                                                           engine: library.descriptor, plan: library.plan(for: program), log: log)
+                                                           engine: library.descriptor, plan: library.plan(for: planned), log: log)
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(report, forType: .string)
                     }

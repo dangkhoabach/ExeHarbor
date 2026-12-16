@@ -92,10 +92,20 @@ public enum ShortcutAppBuilder {
     }
 
     /// Rewrites only `launch.conf` of an existing shortcut (settings changed),
-    /// and its link to the loader when the engine is another one than it was made with.
-    public static func updateConfig(_ text: String, loader: URL, in app: URL) throws {
-        try text.write(to: app.appendingPathComponent("Contents/Resources/launch.conf"), atomically: true, encoding: .utf8)
+    /// its launcher when this version's is another one (the file may ask for
+    /// what an earlier launcher does not do), and its link to the loader when
+    /// the engine is another one than it was made with.
+    public static func updateConfig(_ text: String, launcher: URL, loader: URL, in app: URL) throws {
         let fm = FileManager.default
+        let current = app.appendingPathComponent("Contents/MacOS/launcher")
+        if !fm.contentsEqual(atPath: current.path, andPath: launcher.path) {
+            // Replaced in one step: Launch Services may start the shortcut at any moment.
+            let staged = current.deletingLastPathComponent().appendingPathComponent(".launcher.new")
+            try? fm.removeItem(at: staged)
+            try fm.copyItem(at: launcher, to: staged)
+            guard rename(staged.path, current.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
+        }
+        try text.write(to: app.appendingPathComponent("Contents/Resources/launch.conf"), atomically: true, encoding: .utf8)
         let link = app.appendingPathComponent("Contents/MacOS/loader")
         if (try? fm.destinationOfSymbolicLink(atPath: link.path)) != loader.path {
             try? fm.removeItem(at: link)

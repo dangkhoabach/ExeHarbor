@@ -91,10 +91,10 @@ struct EngineTests {
                                                launcher: launcher, loader: old, folder: folder)
         let link = app.appendingPathComponent("Contents/MacOS/loader").path
         #expect(try fm.destinationOfSymbolicLink(atPath: link) == old.path)
-        try ShortcutAppBuilder.updateConfig("arg b\n", loader: new, in: app)
+        try ShortcutAppBuilder.updateConfig("arg b\n", launcher: launcher, loader: new, in: app)
         #expect(try fm.destinationOfSymbolicLink(atPath: link) == new.path)
         #expect(try String(contentsOf: app.appendingPathComponent("Contents/Resources/launch.conf"), encoding: .utf8) == "arg b\n")
-        try ShortcutAppBuilder.updateConfig("arg c\n", loader: new, in: app)
+        try ShortcutAppBuilder.updateConfig("arg c\n", launcher: launcher, loader: new, in: app)
         #expect(try fm.destinationOfSymbolicLink(atPath: link) == new.path)
     }
 

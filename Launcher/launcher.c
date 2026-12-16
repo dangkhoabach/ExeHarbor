@@ -6,9 +6,11 @@
 //     cwd /path         change to this folder
 //     log /path         append stdout and stderr to this file
 //     arg value         the next argument for the engine's loader
-// then execs Contents/MacOS/loader, a symlink to the engine's signed loader. exec keeps the
-// process, so macOS goes on treating it as the shortcut (its name and icon in the Dock and
-// ⌘Tab), while the code that runs, and the entitlement it needs, are the loader's.
+//     open /path.app    open a new instance of that app instead (a Steam game's shortcut opens Steam's)
+// then execs Contents/MacOS/loader, a symlink to the engine's signed loader, with the arguments
+// it was opened with after those of the file. exec keeps the process, so macOS goes on treating
+// it as the shortcut (its name and icon in the Dock and ⌘Tab), while the code that runs, and the
+// entitlement it needs, are the loader's.
 //
 // Built by the app target's "Build launcher" phase into ExeHarbor.app/Contents/Resources.
 
@@ -29,8 +31,8 @@ static void fail(const char *what) {
     exit(1);
 }
 
-int main(void) {
-    char self[PATH_MAX], resolved[PATH_MAX], dir[PATH_MAX], conf[PATH_MAX], loader[PATH_MAX];
+int main(int argc, char **argv) {
+    char self[PATH_MAX], resolved[PATH_MAX], dir[PATH_MAX], conf[PATH_MAX], loader[PATH_MAX], other[PATH_MAX] = "";
     uint32_t size = sizeof self;
     if (_NSGetExecutablePath(self, &size) != 0) fail("executable path too long");
     // The path macOS started, not the real one: the bundle is the shortcut's.
@@ -61,11 +63,26 @@ int main(void) {
             if (fd >= 0) { dup2(fd, STDOUT_FILENO); dup2(fd, STDERR_FILENO); close(fd); }
         } else if (strncmp(line, "arg ", 4) == 0 && count < MAX_ARGS) {
             args[count++] = strdup(line + 4);
+        } else if (strncmp(line, "open ", 5) == 0) {
+            strlcpy(other, line + 5, sizeof other);
         }
     }
     fclose(file);
     free(line);
+    // What it was opened with (Steam's shortcut gets a game's address so). An old macOS adds -psn_.
+    for (int i = 1; i < argc && count < MAX_ARGS; i++) {
+        if (strncmp(argv[i], "-psn_", 5) != 0) args[count++] = argv[i];
+    }
     args[count] = NULL;
+    if (other[0]) {
+        // -n: a running instance would take no arguments.
+        char *opener[MAX_ARGS + 6] = {"/usr/bin/open", "-n", other, "--args"};
+        int n = 4;
+        for (int i = 1; i < count; i++) opener[n++] = args[i];
+        opener[n] = NULL;
+        execv(opener[0], opener);
+        fail("cannot open the app");
+    }
     execv(loader, args);
     fail("cannot start the engine");
     return 1;

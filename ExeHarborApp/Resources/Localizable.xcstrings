@@ -891,6 +891,16 @@
         }
       }
     },
+    "Its Mac shortcut and compiled shaders are removed. The game stays installed in Steam, and comes back here only if Steam installs it again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lối tắt trên Mac và shader đã biên dịch của nó sẽ bị xoá. Game vẫn được cài trong Steam, và chỉ quay lại đây khi Steam cài lại nó."
+          }
+        }
+      }
+    },
     "Its Mac shortcut and compiled shaders are removed. The program stays installed in its environment, with its files on drive C:; deleting the environment in Environments removes those." : {
       "localizations" : {
         "vi" : {
@@ -1687,6 +1697,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Đang mở…"
+          }
+        }
+      }
+    },
+    "Steam is no longer in the library. Add it again to start %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam không còn trong thư viện. Hãy thêm lại Steam để mở %@."
+          }
+        }
+      }
+    },
+    "Steam starts this game, with the settings of Steam's page. The frame rate limit and the overlay here are this game's own, and win over Steam's. Its arguments are its launch options in Steam." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam mở game này, theo cài đặt trong trang của Steam. Giới hạn fps và Lớp phủ hiệu năng ở đây là của riêng game này, và được ưu tiên hơn cài đặt của Steam. Tham số của game là Launch Options của nó trong Steam."
           }
         }
       }

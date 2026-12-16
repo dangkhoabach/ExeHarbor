@@ -17,6 +17,11 @@ Rosetta.
 - **Each program is a Mac app.** ExeHarbor makes a small app for every program in
   `~/Applications/ExeHarbor`, with the program's own name and icon, so it shows in the Dock,
   ⌘Tab, Spotlight and Launchpad like any other app.
+- **Steam's games are programs too.** Each game Steam has installed, in any of its library
+  folders, shows in Programs and in `~/Applications/ExeHarbor` with its own name and icon, and
+  leaves when Steam uninstalls it. It starts through Steam, which opens first when it is not
+  running. A game's page has its own frame rate limit and Performance Overlay, which reach the game
+  through Steam's rules file also when Steam already runs.
 - **Installers get an environment of their own.** An installer runs in a fresh Windows
   environment and what it puts in the Start menu becomes your programs. The Windows desktop stays
   inside the environment, so installers never drop shortcuts on your Mac's Desktop. A new

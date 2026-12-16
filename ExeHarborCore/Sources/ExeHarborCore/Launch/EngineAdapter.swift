@@ -67,6 +67,22 @@ public struct Mach9Adapter: EngineAdapter {
         Set(programs).sorted().map { "exe=\($0);env=FEX_SMCCHECKS=full;env=FEX_MULTIBLOCK=0" }
     }
 
+    /// The line of Steam's rules file with a Steam game's own settings, by its app id: Steam
+    /// starts the game, so they reach it through the file, which the engine reads in every
+    /// process it starts, also when Steam already ran. `product`, the product name of the
+    /// game's program, keeps them off the other programs that hold the id, as a launcher's
+    /// web helper does. Nil when the game sets nothing of its own.
+    public static func steamGameRule(appID: Int, product: String?, maxFrameRate: Int?, frameLog: Bool) -> String? {
+        var settings: [String] = []
+        if let fps = maxFrameRate { settings.append("env=DXMT_CONFIG=d3d11.preferredMaxFrameRate=\(fps)%3B") }
+        if frameLog { settings += FrameLog.environment.keys.sorted().map { "env=\($0)=\(FrameLog.environment[$0]!)" } }
+        guard !settings.isEmpty else { return nil }
+        // The format reads `%XX` in a value as a byte, and `;` ends the value.
+        let matcher = product.flatMap { $0.isEmpty ? nil : "product=" + $0.replacingOccurrences(of: "%", with: "%25")
+            .replacingOccurrences(of: ";", with: "%3B").replacingOccurrences(of: "\n", with: " ") }
+        return (["exe=steam:\(appID)"] + (matcher.map { [$0] } ?? []) + settings).joined(separator: ";")
+    }
+
     public static func sessionEnvironment(msync: Bool, cpuCount: Int?) -> [String: String] {
         var env = ["WINEMSYNC": msync ? "1" : "0"]
         if let cpuCount { env["WINENCPU"] = "\(cpuCount)" }
@@ -107,8 +123,17 @@ public struct Mach9Adapter: EngineAdapter {
 /// The file a shortcut app's launcher reads (`Contents/Resources/launch.conf`):
 /// one setting per line, `env NAME=value`, `arg value`, `cwd path`, `log path`.
 /// The launcher sets the variables, opens the log, changes directory and
-/// execs the engine's loader through `Contents/MacOS/loader`.
+/// execs the engine's loader through `Contents/MacOS/loader`, with the
+/// arguments it was opened with after those of the file. With `open path`
+/// it opens a new instance of that app with the arguments instead.
 public enum LaunchConfig {
+    /// A Steam game's shortcut: it opens Steam's own with the game's address, so
+    /// Steam runs as itself (its name in the Dock) and starts the game, or a
+    /// second steam.exe hands the address to the Steam that runs and ends.
+    public static func forwarding(to app: URL, arguments: [String]) -> String {
+        (["open \(app.path)"] + arguments.map { "arg \($0)" }).joined(separator: "\n") + "\n"
+    }
+
     public static func text(_ command: LaunchCommand, log: URL) -> String {
         var lines: [String] = []
         for key in command.environment.keys.sorted() {

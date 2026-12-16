@@ -10,7 +10,8 @@ enum WindowWatcher {
     /// that a process under `folder` opens after the call counts too: the
     /// engine starts the processes a program starts itself, which may own its
     /// window (Steam's is its web helper's), with no link to `pid` to follow.
-    static func firstWindow(of pid: pid_t, orNewWindowUnder folder: String, since start: Date, timeout: TimeInterval = 180) async -> Int? {
+    /// Without `folder`, only the windows of `pid`.
+    static func firstWindow(of pid: pid_t, orNewWindowUnder folder: String?, since start: Date, timeout: TimeInterval = 180) async -> Int? {
         let earlier = Set(windows().compactMap { $0[kCGWindowNumber as String] as? Int })
         while Date().timeIntervalSince(start) < timeout {
             // Its process gone, a window from then on is another start's: a program quit
@@ -22,7 +23,7 @@ enum WindowWatcher {
                       let bounds = window[kCGWindowBounds as String] as? [String: Double],
                       (bounds["Width"] ?? 0) >= 40 && (bounds["Height"] ?? 0) >= 40 else { return false }
                 if owner == pid { return true }
-                guard let number = window[kCGWindowNumber as String] as? Int, !earlier.contains(number) else { return false }
+                guard let folder, let number = window[kCGWindowNumber as String] as? Int, !earlier.contains(number) else { return false }
                 return executablePath(of: owner)?.hasPrefix(folder) == true
             }
             if found { return Int(Date().timeIntervalSince(start) * 1000) }

@@ -69,12 +69,12 @@ final class PerformanceOverlay {
     }
 
     private func frontmostChanged() {
-        guard let app = NSWorkspace.shared.frontmostApplication, isEngineProcess(app),
+        guard let app = NSWorkspace.shared.frontmostApplication, Self.isEngineProcess(app),
               let image = ProcessArguments.of(app.processIdentifier)?.first,
               let program = overlayProgram(for: image) else { return stop() }
         guard gamePID != app.processIdentifier else { return }
         gamePID = app.processIdentifier
-        log = Library.shared.storage.logs.appendingPathComponent("\(program.id.uuidString).log")
+        log = Library.shared.logFile(of: program)
         logOffset = log.flatMap { try? FileManager.default.attributesOfItem(atPath: $0.path)[.size] as? UInt64 } ?? 0
         model.fps = nil
         _ = sensors?.sample()   // the processor's share is counted from here
@@ -143,7 +143,7 @@ final class PerformanceOverlay {
     }
 
     /// The engine's loader and wine, or a program's Mac shortcut.
-    private func isEngineProcess(_ app: NSRunningApplication) -> Bool {
+    static func isEngineProcess(_ app: NSRunningApplication) -> Bool {
         let engines = Library.shared.storage.engines.path + "/"
         return app.executableURL?.path.hasPrefix(engines) == true
             || app.bundleIdentifier?.hasPrefix("com.dangkhoabach.exeharbor.program.") == true

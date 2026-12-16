@@ -82,6 +82,17 @@ final class Library {
     private(set) var replacesEarlierEngine = false
     private(set) var engineModules: Set<String> = []
 
+    // Steam games (SteamLibrary).
+    private var steamSyncing = false
+    private var steamSyncAgain = false
+    private var steamWatcher: FolderWatcher?
+    /// Games asked to run through Steam whose process has not shown yet, with the time they were asked.
+    private var steamStarts: [UUID: Date] = [:]
+    /// The apps seen so far, to tell the new ones: the engine starts a game for Steam itself,
+    /// so macOS reports no launch for it, only a new running app.
+    private var knownApps: Set<pid_t> = []
+    private var appsObservation: NSKeyValueObservation?
+
     private init() {
         database = try? AppDatabase(path: StorageLayout.standard.database.path)
         let rulesURL = Bundle.main.url(forResource: "compat-rules", withExtension: "json")
@@ -92,6 +103,10 @@ final class Library {
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             let pid = app?.processIdentifier
             MainActor.assumeIsolated { if let pid { Library.shared.processEnded(pid) } }
+        }
+        knownApps = Set(NSWorkspace.shared.runningApplications.map(\.processIdentifier))
+        appsObservation = NSWorkspace.shared.observe(\.runningApplications) { _, _ in
+            Task { @MainActor in Library.shared.appsChanged() }
         }
     }
 
@@ -138,6 +153,7 @@ final class Library {
         engine = layout
         engineModules = layout.moduleNames()
         refreshShortcuts()
+        syncSteamGames()
         // An earlier engine and its template, once the shortcuts start this one and nothing runs.
         if environments.allSatisfy({ !isRunning($0.id) }) {
             for folder in storage.otherEngines(than: descriptor) { try? FileManager.default.removeItem(at: folder) }
@@ -460,17 +476,19 @@ final class Library {
     // MARK: - Library
 
     @discardableResult
-    func add(_ executable: URL, facts: ProgramFacts, environment: EnvironmentRecord, name: String? = nil) -> ProgramRecord? {
+    func add(_ executable: URL, facts: ProgramFacts, environment: EnvironmentRecord, name: String? = nil,
+             steamAppID: Int? = nil) -> ProgramRecord? {
         if let existing = programs.first(where: { $0.executablePath == executable.path }) { return existing }
         let icon = (try? PEFile(url: executable))?.iconData().flatMap { ShortcutAppBuilder.png(fromICO: $0) }
         let program = ProgramRecord(
             environmentID: environment.id, name: name ?? facts.name, executablePath: executable.path,
             company: facts.company, version: facts.version, architecture: facts.machine.map(Self.describe),
-            graphics: facts.graphics.map(\.rawValue).sorted().joined(separator: ","), iconPNG: icon)
+            graphics: facts.graphics.map(\.rawValue).sorted().joined(separator: ","), iconPNG: icon, steamAppID: steamAppID)
         do {
             try database?.save(program)
             try makeShortcut(for: program)
             reload()
+            if program.isSteamClient { syncSteamGames() }
             return programs.first { $0.id == program.id } ?? program
         } catch {
             errorMessage = ErrorText.describe(error)
@@ -486,6 +504,10 @@ final class Library {
         try? database?.save(copy)
         _ = try? makeShortcut(for: copy)
         reload()
+        // Its games' shortcuts open Steam's, which has another name now.
+        if copy.isSteamClient {
+            for game in programs where game.steamAppID != nil && game.environmentID == copy.environmentID { _ = try? makeShortcut(for: game) }
+        }
     }
 
     func setOverrides(_ overrides: UserOverrides, for program: ProgramRecord) {
@@ -494,9 +516,20 @@ final class Library {
         try? database?.save(copy)
         _ = try? makeShortcut(for: copy)   // a start from the Dock reads its settings there
         reload()
+        // A Steam game's own settings reach it through Steam's rules file, read at each start.
+        if copy.steamAppID != nil, let steam = steamClient(in: copy.environmentID) { _ = plan(for: steam) }
     }
 
     func remove(_ program: ProgramRecord) {
+        // Out of the library, a Steam game stays out: the next look at Steam's library would add it again.
+        if let appID = program.steamAppID {
+            AppSettings.hiddenSteamGames.insert(AppSettings.steamGameKey(appID, in: program.environmentID))
+        }
+        discard(program)
+        if program.isSteamClient { syncSteamGames() }
+    }
+
+    private func discard(_ program: ProgramRecord) {
         removeShortcut(of: program)
         // Only the shortcut's own Metal cache: DXMT's folder is named after the
         // file, and another program or another Wine app may share it.
@@ -504,6 +537,11 @@ final class Library {
         try? FileManager.default.removeItem(at: storage.root.appendingPathComponent("rules-\(program.id.uuidString).conf"))
         try? database?.deleteProgram(program.id)
         reload()
+        // A Steam game's own settings leave Steam's rules file with it: Steam may still start it.
+        if program.steamAppID != nil, program.overrides.maxFrameRate != nil || program.overrides.metalHUD != nil,
+           let steam = steamClient(in: program.environmentID) {
+            _ = plan(for: steam)
+        }
     }
 
     /// DXMT's shaders by file name, then Metal's by the shortcut's bundle.
@@ -553,7 +591,7 @@ final class Library {
             file = storage.root.appendingPathComponent("steam-rules.conf")
             let common = folder.appendingPathComponent("steamapps/common")
             rules = [compat.steamRules] + Mach9Adapter.unrealD3D11Rules(ProgramInspector.unrealGamesWithD3D11(in: common))
-                + writableCodeRules(common) + rules
+                + writableCodeRules(common) + rules + steamGameRules(in: program.environmentID)
         }
         let text = rules.filter { !$0.isEmpty }.joined(separator: "\n")
         if text.isEmpty {
@@ -573,7 +611,11 @@ final class Library {
     /// - Parameter requirementsTried: set on the second call, after the missing
     ///   components were installed (or failed to), so a failed install runs the
     ///   program once anyway instead of trying again forever.
-    func launch(_ program: ProgramRecord, diagnostic: Bool = false, requirementsTried: Bool = false) {
+    /// - Parameter address: what Steam's shortcut is opened with to start one of its games
+    ///   (`steam://rungameid/…`). A Steam that runs gets it from a second steam.exe, which
+    ///   ends at once: then there is no start of Steam to follow.
+    func launch(_ program: ProgramRecord, diagnostic: Bool = false, requirementsTried: Bool = false, address: String? = nil) {
+        if let appID = program.steamAppID { return launchThroughSteam(program, appID: appID) }
         guard let engine else {
             errorMessage = String(localized: "The engine is not ready yet.", bundle: AppLocale.bundle)
             return
@@ -582,13 +624,15 @@ final class Library {
             errorMessage = String(localized: "\(program.name) is no longer at \(program.executablePath).", bundle: AppLocale.bundle)
             return
         }
-        starting.insert(program.id)
+        let handsOver = address != nil && (isRunning(program: program)
+            || !NSRunningApplication.runningApplications(withBundleIdentifier: ShortcutAppBuilder.bundleID(for: program.id)).isEmpty)
+        if !handsOver { starting.insert(program.id) }
         if !requirementsTried, baselineRunning[program.environmentID] != nil
             || !baselineTried.contains(program.environmentID)
             && store?.needsPreparing(prefix(of: program.environmentID)) == true {
             Task {
                 await bringUpToBaseline(program.environmentID)
-                launch(program, diagnostic: diagnostic)
+                launch(program, diagnostic: diagnostic, address: address)
             }
             return
         }
@@ -600,7 +644,7 @@ final class Library {
         if !missing.isEmpty, !requirementsTried {
             Task {
                 await installRequirements(of: program, facts: facts)
-                launch(program, diagnostic: diagnostic, requirementsTried: true)
+                launch(program, diagnostic: diagnostic, requirementsTried: true, address: address)
             }
             return
         }
@@ -622,6 +666,7 @@ final class Library {
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.createsNewApplicationInstance = true
             configuration.activates = true
+            if let address { configuration.arguments = [address] }
             NSWorkspace.shared.openApplication(at: shortcut, configuration: configuration) { app, error in
                 Task { @MainActor in
                     if let error {
@@ -629,7 +674,7 @@ final class Library {
                         Library.shared.errorMessage = ErrorText.describe(error)
                         return
                     }
-                    guard let app else {
+                    guard let app, !handsOver else {
                         Library.shared.starting.remove(program.id)
                         return
                     }
@@ -648,12 +693,21 @@ final class Library {
     @discardableResult
     func makeShortcut(for program: ProgramRecord, plan: LaunchPlan? = nil, diagnostic: Bool = false) throws -> URL? {
         guard let engine, let adapter, let launcherStub = Bundle.main.url(forResource: "ExeHarborLauncher", withExtension: nil) else { return nil }
-        var command = adapter.command(for: plan ?? self.plan(for: program), prefix: prefix(of: program.environmentID))
-        if diagnostic { command.environment["WINEDEBUG"] = "err+all,warn+module,fixme-all" }
-        let config = LaunchConfig.text(command, log: storage.logs.appendingPathComponent("\(program.id.uuidString).log"))
+        let config: String
+        if let appID = program.steamAppID {
+            // A Steam game's opens Steam's, made first when Steam has none yet.
+            guard let steam = steamClient(in: program.environmentID),
+                  let steamApp = try steam.shortcutPath.flatMap({ FileManager.default.fileExists(atPath: $0) ? URL(fileURLWithPath: $0) : nil })
+                    ?? makeShortcut(for: steam) else { return nil }
+            config = LaunchConfig.forwarding(to: steamApp, arguments: [SteamLibrary.runAddress(appID)])
+        } else {
+            var command = adapter.command(for: plan ?? self.plan(for: program), prefix: prefix(of: program.environmentID))
+            if diagnostic { command.environment["WINEDEBUG"] = "err+all,warn+module,fixme-all" }
+            config = LaunchConfig.text(command, log: storage.logs.appendingPathComponent("\(program.id.uuidString).log"))
+        }
         if let path = program.shortcutPath, FileManager.default.fileExists(atPath: path) {
             let existing = URL(fileURLWithPath: path)
-            try ShortcutAppBuilder.updateConfig(config, loader: engine.loaderExecutable, in: existing)
+            try ShortcutAppBuilder.updateConfig(config, launcher: launcherStub, loader: engine.loaderExecutable, in: existing)
             return existing
         }
         let icon = (try? PEFile(url: program.executable))?.iconData()
@@ -674,8 +728,15 @@ final class Library {
         running.append(Running(id: pid, programID: program.id, name: program.name, environmentID: program.environmentID,
                                startedAt: date, launchID: launchID))
         if launchID != nil { reload() }
+        watchFirstWindow(of: pid, program: program, since: date, launchID: launchID)
+    }
+
+    /// The first window of a launch, for its history; then the tile stops saying it starts. For a
+    /// Steam game its own windows only: Steam's, of other processes of the engine, are not its.
+    private func watchFirstWindow(of pid: pid_t, program: ProgramRecord, since date: Date, launchID: Int64?) {
         Task {
-            let ms = await WindowWatcher.firstWindow(of: pid, orNewWindowUnder: storage.engines.path + "/", since: date)
+            let folder = program.steamAppID == nil ? storage.engines.path + "/" : nil
+            let ms = await WindowWatcher.firstWindow(of: pid, orNewWindowUnder: folder, since: date)
             starting.remove(program.id)
             if let ms, let launchID { try? database?.setFirstWindow(ofLaunch: launchID, ms: ms) }
         }
@@ -683,13 +744,25 @@ final class Library {
 
     private func processEnded(_ pid: pid_t) {
         guard let item = running.first(where: { $0.id == pid }) else { return }
+        let steamGame = programs.first { $0.id == item.programID && $0.steamAppID != nil }
+        // A Steam game goes on while another process of its own runs (its launcher, or the game it started).
+        if let steamGame, let next = NSWorkspace.shared.runningApplications.first(where: {
+            $0.processIdentifier != pid && !$0.isTerminated && self.steamGame(of: $0)?.id == steamGame.id
+        }) {
+            gameAppeared(next.processIdentifier, game: steamGame)
+            if let launchID = item.launchID, (try? database?.launch(launchID))?.firstWindowMs == nil {
+                watchFirstWindow(of: next.processIdentifier, program: steamGame, since: item.startedAt, launchID: launchID)
+            }
+            return
+        }
         running.removeAll { $0.id == pid }
         if let programID = item.programID { starting.remove(programID) }
         guard let launchID = item.launchID,
               let launch = try? database?.launch(launchID), launch.endedAt == nil else { return }
         try? database?.setEnded(launch: launchID, at: Date())
-        // Gone within seconds without a window: say so, instead of nothing happening.
-        if launch.firstWindowMs == nil, Date().timeIntervalSince(launch.startedAt) < 15 {
+        // Gone within seconds without a window: say so, instead of nothing happening. Not for a
+        // Steam game, which has no diagnostics run of its own and whose launcher may end so.
+        if launch.firstWindowMs == nil, Date().timeIntervalSince(launch.startedAt) < 15, steamGame == nil {
             errorMessage = String(localized: "\(item.name) closed right after it started, without showing a window. Open it in Programs and choose Run with Diagnostics to see why.", bundle: AppLocale.bundle)
         }
     }
@@ -722,8 +795,173 @@ final class Library {
 
     /// Without the Performance Overlay's frame times, a line a second.
     func log(of program: ProgramRecord) -> String {
-        let text = (try? String(contentsOf: storage.logs.appendingPathComponent("\(program.id.uuidString).log"), encoding: .utf8)) ?? ""
+        let text = (try? String(contentsOf: logFile(of: program), encoding: .utf8)) ?? ""
         return text.split(separator: "\n", omittingEmptySubsequences: false).filter { !$0.contains(FrameLog.marker) }.joined(separator: "\n")
+    }
+
+    // MARK: - Steam games
+
+    /// The Steam client of an environment, which starts its games.
+    func steamClient(in environmentID: UUID) -> ProgramRecord? {
+        programs.first { $0.environmentID == environmentID && $0.isSteamClient }
+    }
+
+    /// Where a program's output goes: a Steam game's goes to Steam's, which started it.
+    func logFile(of program: ProgramRecord) -> URL {
+        let owner = program.steamAppID == nil ? program : steamClient(in: program.environmentID) ?? program
+        return storage.logs.appendingPathComponent("\(owner.id.uuidString).log")
+    }
+
+    /// Steam's shortcut opened with the game's address: a Steam that does not run starts as
+    /// itself and then the game, one that runs starts the game. The game's own process is
+    /// followed from when it shows (appsChanged).
+    private func launchThroughSteam(_ game: ProgramRecord, appID: Int) {
+        guard engine != nil, let steam = steamClient(in: game.environmentID) else {
+            errorMessage = engine == nil ? String(localized: "The engine is not ready yet.", bundle: AppLocale.bundle)
+                : String(localized: "Steam is no longer in the library. Add it again to start \(game.name).", bundle: AppLocale.bundle)
+            return
+        }
+        launch(steam, address: SteamLibrary.runAddress(appID))
+        guard !isRunning(program: game) else { return }
+        let asked = Date()
+        steamStarts[game.id] = asked
+        starting.insert(game.id)
+        // Steam may update the game first or ask something: after three minutes the tile no longer says it starts.
+        Task {
+            try? await Task.sleep(for: .seconds(180))
+            guard steamStarts[game.id] == asked else { return }
+            steamStarts[game.id] = nil
+            starting.remove(game.id)
+        }
+    }
+
+    private func appsChanged() {
+        let apps = NSWorkspace.shared.runningApplications
+        let fresh = apps.filter { !knownApps.contains($0.processIdentifier) }
+        knownApps = Set(apps.map(\.processIdentifier))
+        for app in fresh {
+            if let game = steamGame(of: app) { gameAppeared(app.processIdentifier, game: game) }
+        }
+    }
+
+    /// The Steam game in the library whose folder holds the program an app of the engine runs.
+    private func steamGame(of app: NSRunningApplication) -> ProgramRecord? {
+        guard programs.contains(where: { $0.steamAppID != nil }), PerformanceOverlay.isEngineProcess(app),
+              let image = ProcessArguments.of(app.processIdentifier)?.first else { return nil }
+        return programs.first { game in
+            guard game.steamAppID != nil, let folder = SteamLibrary.gameFolder(of: game.executable),
+                  let path = Mach9Adapter.macPath(image, prefix: prefix(of: game.environmentID)) else { return false }
+            return path.standardizedFileURL.path.lowercased().hasPrefix(folder.standardizedFileURL.path.lowercased() + "/")
+        }
+    }
+
+    /// One run a game, however it was started (here, in Steam, from its shortcut), followed in its
+    /// newest process: a game's launcher may start the game and end before it, or wait for it.
+    private func gameAppeared(_ pid: pid_t, game: ProgramRecord) {
+        if let index = running.firstIndex(where: { $0.programID == game.id }) {
+            let item = running[index]
+            running[index] = Running(id: pid, programID: item.programID, name: item.name, environmentID: item.environmentID,
+                                     startedAt: item.startedAt, launchID: item.launchID)
+            return
+        }
+        started(pid, program: game, at: steamStarts.removeValue(forKey: game.id) ?? Date(), log: logFile(of: game))
+    }
+
+    /// Each Steam game's own frame rate limit and Performance Overlay, for Steam's rules file.
+    private func steamGameRules(in environmentID: UUID) -> [String] {
+        programs.compactMap { game in
+            guard game.environmentID == environmentID, let appID = game.steamAppID else { return nil }
+            let frameLog = game.overrides.metalHUD == true && AppExtension.performanceOverlay.isAdded
+            guard game.overrides.maxFrameRate != nil || frameLog else { return nil }
+            return Mach9Adapter.steamGameRule(appID: appID, product: (try? PEFile(url: game.executable))?.versionStrings["ProductName"],
+                                              maxFrameRate: game.overrides.maxFrameRate, frameLog: frameLog)
+        }
+    }
+
+    private struct SteamClientFolder: Sendable {
+        let environmentID: UUID
+        let steam: URL
+        let prefix: URL
+    }
+
+    private struct SteamScan: Sendable {
+        struct NewGame: Sendable {
+            let environmentID: UUID
+            let game: SteamLibrary.Game
+            let executable: URL
+            let facts: ProgramFacts
+        }
+        /// `AppSettings.steamGameKey` of every game with a manifest: one without is uninstalled.
+        var listed: Set<String> = []
+        /// The `steamapps` folders, whose manifests change when Steam installs or uninstalls.
+        var folders: [URL] = []
+        var new: [NewGame] = []
+    }
+
+    /// The games of each Steam client in the library as programs of their own: added once Steam
+    /// has installed one, gone once Steam uninstalled it or Steam left the library. One removed
+    /// from the library stays out until Steam uninstalls it. When the engine is ready, a Steam
+    /// client joins or leaves, and a folder of Steam's libraries changes.
+    func syncSteamGames() {
+        guard engine != nil else { return }
+        guard !steamSyncing else {
+            steamSyncAgain = true
+            return
+        }
+        steamSyncing = true
+        let clients = programs.filter(\.isSteamClient).map {
+            SteamClientFolder(environmentID: $0.environmentID, steam: $0.executable, prefix: prefix(of: $0.environmentID))
+        }
+        let known = Set(programs.compactMap { p in p.steamAppID.map { AppSettings.steamGameKey($0, in: p.environmentID) } })
+            .union(AppSettings.hiddenSteamGames)
+        let paths = Set(programs.map(\.executablePath))
+        let modules = engineModules
+        Task {
+            let scan = await Task.detached { Self.scanSteam(clients, known: known, paths: paths, engineModules: modules) }.value
+            applySteamScan(scan)
+            steamSyncing = false
+            if steamSyncAgain {
+                steamSyncAgain = false
+                syncSteamGames()
+            }
+        }
+    }
+
+    /// Off the main thread: the manifests, then the folder and the program of each new game.
+    private nonisolated static func scanSteam(_ clients: [SteamClientFolder], known: Set<String>, paths: Set<String>,
+                                              engineModules: Set<String>) -> SteamScan {
+        var scan = SteamScan()
+        for client in clients {
+            scan.folders += SteamLibrary.libraryFolders(steam: client.steam, prefix: client.prefix).map { $0.appendingPathComponent("steamapps") }
+            for id in SteamLibrary.appIDsWithManifest(steam: client.steam, prefix: client.prefix) {
+                scan.listed.insert(AppSettings.steamGameKey(id, in: client.environmentID))
+            }
+            for game in SteamLibrary.games(steam: client.steam, prefix: client.prefix) {
+                let key = AppSettings.steamGameKey(game.appID, in: client.environmentID)
+                guard !known.contains(key), let executable = SteamLibrary.mainExecutable(in: game.folder),
+                      !paths.contains(executable.path) else { continue }
+                scan.new.append(.init(environmentID: client.environmentID, game: game, executable: executable,
+                                      facts: ProgramInspector.inspect(executable, engineModules: engineModules)))
+            }
+        }
+        return scan
+    }
+
+    private func applySteamScan(_ scan: SteamScan) {
+        for game in programs {
+            guard let appID = game.steamAppID, !scan.listed.contains(AppSettings.steamGameKey(appID, in: game.environmentID)) else { continue }
+            discard(game)
+        }
+        // Uninstalled, a hidden game is hidden no more: installed again, it comes back.
+        let hidden = AppSettings.hiddenSteamGames.intersection(scan.listed)
+        if hidden != AppSettings.hiddenSteamGames { AppSettings.hiddenSteamGames = hidden }
+        for item in scan.new where !hidden.contains(AppSettings.steamGameKey(item.game.appID, in: item.environmentID)) {
+            guard let environment = environments.first(where: { $0.id == item.environmentID }) else { continue }
+            add(item.executable, facts: item.facts, environment: environment, name: item.game.name, steamAppID: item.game.appID)
+        }
+        if Set(scan.folders) != Set(steamWatcher?.folders ?? []) {
+            steamWatcher = scan.folders.isEmpty ? nil : FolderWatcher(folders: scan.folders) { Library.shared.syncSteamGames() }
+        }
     }
 
     // MARK: - Components

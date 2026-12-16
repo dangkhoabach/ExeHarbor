@@ -38,11 +38,14 @@ public struct ProgramRecord: Codable, Sendable, Identifiable, Equatable, Fetchab
     public var overrides: UserOverrides
     public var addedAt: Date
     public var lastLaunchedAt: Date?
+    /// A game of the Steam client in its environment (SteamLibrary): Steam
+    /// starts it, and it leaves the library when Steam uninstalls it.
+    public var steamAppID: Int?
 
     public init(id: UUID = UUID(), environmentID: UUID, name: String, executablePath: String, arguments: [String] = [],
                 company: String? = nil, version: String? = nil, architecture: String? = nil, graphics: String = "",
                 iconPNG: Data? = nil, shortcutPath: String? = nil, overrides: UserOverrides = UserOverrides(),
-                addedAt: Date = Date(), lastLaunchedAt: Date? = nil) {
+                addedAt: Date = Date(), lastLaunchedAt: Date? = nil, steamAppID: Int? = nil) {
         self.id = id
         self.environmentID = environmentID
         self.name = name
@@ -57,6 +60,7 @@ public struct ProgramRecord: Codable, Sendable, Identifiable, Equatable, Fetchab
         self.overrides = overrides
         self.addedAt = addedAt
         self.lastLaunchedAt = lastLaunchedAt
+        self.steamAppID = steamAppID
     }
 
     public var executable: URL { URL(fileURLWithPath: executablePath) }
@@ -162,6 +166,9 @@ public final class AppDatabase: Sendable {
                 t.column("unit", .text).notNull()
                 t.column("date", .datetime).notNull()
             }
+        }
+        migrator.registerMigration("v2") { db in
+            try db.alter(table: "program") { t in t.add(column: "steamAppID", .integer) }
         }
         return migrator
     }

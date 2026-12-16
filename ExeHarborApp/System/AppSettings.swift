@@ -29,6 +29,17 @@ enum AppSettings {
     /// Of the background; the numbers stay white.
     static var overlayOpacity: Double { UserDefaults.standard.object(forKey: overlayOpacityKey) as? Double ?? 0.5 }
 
+    /// Steam games removed from the library, as `<environment id>:<app id>`, which the
+    /// next look at Steam's library leaves out until Steam uninstalls them.
+    static let hiddenSteamGamesKey = "steam.hiddenGames"
+
+    static var hiddenSteamGames: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: hiddenSteamGamesKey) ?? []) }
+        set { UserDefaults.standard.set(newValue.sorted(), forKey: hiddenSteamGamesKey) }
+    }
+
+    static func steamGameKey(_ appID: Int, in environmentID: UUID) -> String { "\(environmentID.uuidString):\(appID)" }
+
     /// Retina stays off: on, windows of programs that ignore DPI come out at half size.
     static func newEnvironmentOptions() -> EnvironmentOptions {
         let defaults = UserDefaults.standard
