@@ -71,6 +71,8 @@ final class Library {
     /// session (retriesWithoutNoExecute), and those in that run, kept off once a window shows.
     private var noExecuteTried: Set<UUID> = []
     private var noExecuteTrials: Set<UUID> = []
+    /// Program and executable (lowercased) pairs already run again with wined3d this session.
+    private var wined3dTried: Set<String> = []
     private var baselinePart: String?
     /// Long work in progress, shown as a banner ("Installing Notepad++…").
     private(set) var activity: String?
@@ -591,6 +593,9 @@ final class Library {
             descriptor.needsWritableCodeRules ? Mach9Adapter.writableCodeRules(ProgramInspector.programsWithWritableCode(in: folder)) : []
         }
         var rules = writableCodeRules(folder)
+        // Executables whose Direct3D 9 failed to start with the engine's own, on this engine: by
+        // name, so it also reaches the processes the program starts (retriesWithWined3d).
+        rules += Mach9Adapter.wined3dRules((program.overrides.wined3dExecutables ?? [:]).filter { $0.value == descriptor.folderName }.map(\.key))
         var file = storage.root.appendingPathComponent("rules-\(program.id.uuidString).conf")
         if identity.fileName.lowercased() == "steam.exe", facts.company?.hasPrefix("Valve") == true {
             file = storage.root.appendingPathComponent("steam-rules.conf")
@@ -784,10 +789,12 @@ final class Library {
         try? database?.setEnded(launch: launchID, at: Date())
         // Gone within seconds without a window: say so, instead of nothing happening. Not for a
         // Steam game, which has no diagnostics run of its own and whose launcher may end so.
+        let program = programs.first { $0.id == item.programID }
         if launch.firstWindowMs == nil, Date().timeIntervalSince(launch.startedAt) < 15, steamGame == nil {
-            if let program = programs.first(where: { $0.id == item.programID }), retriesWithoutNoExecute(program, log: launch.logPath) { return }
+            if let program, retriesWithoutNoExecute(program, log: launch.logPath) || retriesWithWined3d(program, log: launch.logPath) { return }
             errorMessage = String(localized: "\(item.name) closed right after it started, without showing a window. Open it in Programs and choose Run with Diagnostics to see why.", bundle: AppLocale.bundle)
         }
+        if let program, steamGame == nil { retriesWithWined3dLater(program, log: launch.logPath) }
     }
 
     /// A 32-bit program that crashed at once running code from memory it had not made
@@ -797,11 +804,7 @@ final class Library {
     /// - Parameter marker: where this run's lines start in the log, its last line that has it.
     private func retriesWithoutNoExecute(_ program: ProgramRecord, log: String?, from marker: String? = nil) -> Bool {
         guard program.architecture == "x86", program.overrides.noExecute == nil, !noExecuteTried.contains(program.id),
-              let data = log.flatMap({ FileManager.default.contents(atPath: $0) }) else { return false }
-        // Bytes that are no UTF-8 (a launcher's own output) keep the rest readable.
-        var text = String(decoding: data, as: UTF8.self)
-        if let marker, let start = text.range(of: marker, options: .backwards) { text = String(text[start.lowerBound...]) }
-        guard LogExplainer.showsNoExecuteCrash(in: text) else { return false }
+              let text = runText(log, from: marker), LogExplainer.showsNoExecuteCrash(in: text) else { return false }
         logger.info("\(program.name, privacy: .public) crashed with no-execute on: once more with it off")
         noExecuteTried.insert(program.id)
         noExecuteTrials.insert(program.id)
@@ -809,16 +812,58 @@ final class Library {
         return true
     }
 
-    /// A program started from its shortcut (the Dock, Spotlight, Finder), not from here, that ended
-    /// within seconds. macOS lists such a process only once the engine's Mac driver starts, so one
-    /// that crashed before is seen only as it ends. Its log goes on after the runs before; this
+    /// A program, or one it started, whose Direct3D 9 failed to initialize with the engine's own
+    /// (LogExplainer.executablesWhereD3D9FailedToStart): the program runs once more with wined3d
+    /// for those executables, and keeps it on this engine. Once a session for each. Not Steam,
+    /// whose log holds its games' and which goes on running.
+    private func retriesWithWined3d(_ program: ProgramRecord, log: String?, from marker: String? = nil) -> Bool {
+        guard !program.isSteamClient, let text = runText(log, from: marker) else { return false }
+        let known = program.overrides.wined3dExecutables ?? [:]
+        let failed = LogExplainer.executablesWhereD3D9FailedToStart(in: text)
+            .filter { known[$0] != descriptor.folderName && !wined3dTried.contains("\(program.id)/\($0.lowercased())") }
+        guard !failed.isEmpty else { return false }
+        logger.info("Direct3D 9 failed to start in \(failed, privacy: .public) of \(program.name, privacy: .public): once more with wined3d")
+        wined3dTried.formUnion(failed.map { "\(program.id)/\($0.lowercased())" })
+        var overrides = program.overrides
+        overrides.wined3dExecutables = known.merging(failed.map { ($0, descriptor.folderName) }) { _, new in new }
+        setOverrides(overrides, for: program)
+        launch(programs.first { $0.id == program.id } ?? program)
+        return true
+    }
+
+    /// The same after the program ended: a program it started may fail a moment later, as a game
+    /// does that a launcher started with its login and then ended. Not when it runs again by then.
+    private func retriesWithWined3dLater(_ program: ProgramRecord, log: String?, from marker: String? = nil) {
+        Task {
+            try? await Task.sleep(for: .seconds(10))
+            guard !isRunning(program: program), !starting.contains(program.id),
+                  let current = programs.first(where: { $0.id == program.id }) else { return }
+            _ = retriesWithWined3d(current, log: log, from: marker)
+        }
+    }
+
+    /// What this run wrote to the log: all of it, or from its last line that has `marker`.
+    /// Bytes that are no UTF-8 (a launcher's own output) keep the rest readable.
+    private func runText(_ log: String?, from marker: String?) -> String? {
+        guard let data = log.flatMap({ FileManager.default.contents(atPath: $0) }) else { return nil }
+        var text = String(decoding: data, as: UTF8.self)
+        if let marker, let start = text.range(of: marker, options: .backwards) { text = String(text[start.lowerBound...]) }
+        return text
+    }
+
+    /// A program started from its shortcut (the Dock, Spotlight, Finder), not from here, that ended:
+    /// within seconds, the checks of a start from here; later, the one for what it started.
+    /// macOS lists such a process only once the engine's Mac driver starts, so one that crashed
+    /// before is seen only as it ends. Its log goes on after the runs before; this
     /// run's lines start at the engine's line for its program. Not Steam, whose shortcut a game's
     /// opens again to hand it the game, and which then ends.
     private func shortcutRunEnded(bundleID: String, launchedAt: Date) {
-        guard Date().timeIntervalSince(launchedAt) < 15,
-              let program = programs.first(where: { ShortcutAppBuilder.bundleID(for: $0.id) == bundleID }),
+        guard let program = programs.first(where: { ShortcutAppBuilder.bundleID(for: $0.id) == bundleID }),
               program.steamAppID == nil, !program.isSteamClient, !starting.contains(program.id) else { return }
-        _ = retriesWithoutNoExecute(program, log: logFile(of: program).path, from: "compatdb: \(program.executable.lastPathComponent) [")
+        let log = logFile(of: program).path, marker = "compatdb: \(program.executable.lastPathComponent) ["
+        if Date().timeIntervalSince(launchedAt) < 15,
+           retriesWithoutNoExecute(program, log: log, from: marker) || retriesWithWined3d(program, log: log, from: marker) { return }
+        retriesWithWined3dLater(program, log: log, from: marker)
     }
 
     /// Wine Mono or the .NET Desktop Runtime, when the program needs one its

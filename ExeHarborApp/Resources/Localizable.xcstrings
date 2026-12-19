@@ -491,6 +491,16 @@
         }
       }
     },
+    "Direct3D 9 through wined3d" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direct3D 9 qua wined3d"
+          }
+        }
+      }
+    },
     "Done." : {
       "localizations" : {
         "vi" : {
@@ -1871,6 +1881,16 @@
         }
       }
     },
+    "The engine's own Direct3D 9 failed to start in these programs, so ExeHarbor gave them wined3d, which is slower. A new engine tries its own again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direct3D 9 của engine không khởi động được trong các chương trình này, nên ExeHarbor cho chúng dùng wined3d, chậm hơn. Engine mới sẽ thử lại Direct3D 9 của nó."
+          }
+        }
+      }
+    },
     "The engine's signature is not the expected one: %@" : {
       "localizations" : {
         "vi" : {
@@ -2007,6 +2027,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thử lại"
+          }
+        }
+      }
+    },
+    "Try the Engine's Direct3D 9 Again" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thử lại Direct3D 9 của engine"
           }
         }
       }

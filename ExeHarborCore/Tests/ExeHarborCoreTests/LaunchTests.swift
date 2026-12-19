@@ -110,7 +110,7 @@ struct AdapterTests {
         let command = adapter.command(for: plan("/P/drive_c/App/app.exe"), prefix: prefix)
         #expect(command.environment["WINEPREFIX"] == "/P")
         // The errors of memory handling only, where a crash of no-execute shows (LogExplainer.showsNoExecuteCrash).
-        #expect(command.environment["WINEDEBUG"] == "-all,err+virtual")
+        #expect(command.environment["WINEDEBUG"] == "-all,err+virtual,err+module")
         #expect(command.environment["WINEMSYNC"] == "1")
         #expect(command.environment["WINENCPU"] == nil)
         #expect(command.environment["WINE_COMPATDB"] == nil)
@@ -141,6 +141,13 @@ struct AdapterTests {
         var installer = plan("/Downloads/tool.msi")
         installer.noExecute = false
         #expect(adapter.command(for: installer, prefix: prefix).environment["WINE_COMPATDB"] == nil)
+    }
+
+    @Test func wined3dRulesAreByName() {
+        #expect(Mach9Adapter.wined3dRules(["client.exe", "client.exe", "a.exe"]) == ["exe=a.exe;d3d9=wined3d", "exe=client.exe;d3d9=wined3d"])
+        // Saved before the setting existed: read as none.
+        let saved = try? JSONDecoder().decode(UserOverrides.self, from: Data(#"{"noExecute":false}"#.utf8))
+        #expect(saved?.noExecute == false && saved?.wined3dExecutables == nil)
     }
 
     @Test func theOverlayGetsFrameTimesOnlyWhereItIsOn() {
@@ -337,6 +344,23 @@ struct LogTests {
         // A 32-bit program's own stack, below 4 GB, is a recursion of its own; a fault on reading is no sign either.
         #expect(!LogExplainer.showsNoExecuteCrash(in: "0024:err:virtual:virtual_setup_exception stack overflow 1024 bytes addr 0x401000 stack 0x30f00 (0x30000-0x31000-0x130000)"))
         #expect(!LogExplainer.showsNoExecuteCrash(in: "wine: Unhandled page fault on read access to 00000000 at address 00401000 (thread 0024), starting debugger..."))
+    }
+
+    @Test func findsWhereDirect3D9FailedToStart() {
+        // A packed game that a launcher started (AvatarStar's client.exe), twice in one log.
+        let log = #"""
+        compatdb: client.exe [i386] company="WISE GAME" product="client" original_filename="client.exe"
+        01a4:err:module:loader_init "d3d9.dll" failed to initialize, aborting
+        01a4:err:module:loader_init Initializing dlls for L"Z:\\Users\\me\\Games\\AvatarStar\\client.exe" failed, status c0000005
+        01b0:err:module:loader_init "d3d9.dll" failed to initialize, aborting
+        01b0:err:module:loader_init Initializing dlls for L"Z:\\Users\\me\\Games\\AvatarStar\\client.exe" failed, status c0000005
+        """#
+        #expect(LogExplainer.executablesWhereD3D9FailedToStart(in: log) == ["client.exe"])
+        // Another DLL that failed is not Direct3D 9's.
+        #expect(LogExplainer.executablesWhereD3D9FailedToStart(in: """
+        0024:err:module:loader_init "fmodex.dll" failed to initialize, aborting
+        0024:err:module:loader_init Initializing dlls for L"C:\\game.exe" failed, status c0000005
+        """).isEmpty)
     }
 
     @Test func readsTheGraphicsTheEngineChose() {

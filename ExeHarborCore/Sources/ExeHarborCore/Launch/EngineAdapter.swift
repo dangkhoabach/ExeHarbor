@@ -28,8 +28,10 @@ public struct Mach9Adapter: EngineAdapter {
         // ServerKeeper starts the session with the same values.
         env.merge(Self.sessionEnvironment(msync: plan.msync, cpuCount: plan.cpuCount)) { _, new in new }
         // Its errors only: a 32-bit process whose exception handling overflows the 64-bit stack
-        // says so there and nowhere else (LogExplainer.showsNoExecuteCrash).
-        env["WINEDEBUG"] = "-all,err+virtual"
+        // says so there and nowhere else (LogExplainer.showsNoExecuteCrash). The loader's: a DLL
+        // that failed to initialize, which ends the process before its entry point
+        // (LogExplainer.executablesWhereD3D9FailedToStart).
+        env["WINEDEBUG"] = "-all,err+virtual,err+module"
         // The Performance Overlay's frame rate: the HUD invisible, its frame times in the log.
         if plan.metalHUD { env.merge(FrameLog.environment) { _, new in new } }
         // Metal paces the frames; measured: 85 on a 170 Hz display gives 85 fps. DXMT expects a
@@ -64,6 +66,12 @@ public struct Mach9Adapter: EngineAdapter {
     /// these Unreal games with Direct3D 11 (ProgramInspector.unrealGamesWithD3D11).
     public static func unrealD3D11Rules(_ games: [URL]) -> [String] {
         Set(games.map(\.lastPathComponent)).sorted().map { "exe=\($0);arguments=-dx11" }
+    }
+
+    /// Lines of a compatdb rules file that give these executables wined3d for Direct3D 9
+    /// (UserOverrides.wined3dExecutables), by name, so they reach the processes a program starts.
+    public static func wined3dRules(_ executables: [String]) -> [String] {
+        Set(executables).sorted().map { "exe=\($0);d3d9=wined3d" }
     }
 
     /// Lines of a compatdb rules file for programs whose code writes into the pages it runs from

@@ -71,9 +71,14 @@ public struct UserOverrides: Sendable, Equatable, Codable {
     /// off for an executable without the NX_COMPAT flag, as Windows runs it. A program that runs
     /// code from memory it did not make executable (a launcher that patches code) needs that.
     public var noExecute: Bool?
+    /// Executables of the program (itself, or one it starts) that draw Direct3D 9 with wined3d,
+    /// by file name, each with the engine (EngineDescriptor.folderName) on which the engine's own
+    /// Direct3D 9 failed to initialize in it. On another engine they get the engine's own again.
+    public var wined3dExecutables: [String: String]?
 
     public init(graphics: GraphicsBackend? = nil, msync: Bool? = nil, cpuCount: Int? = nil,
-                metalHUD: Bool? = nil, arguments: [String]? = nil, maxFrameRate: Int? = nil, noExecute: Bool? = nil) {
+                metalHUD: Bool? = nil, arguments: [String]? = nil, maxFrameRate: Int? = nil, noExecute: Bool? = nil,
+                wined3dExecutables: [String: String]? = nil) {
         self.graphics = graphics
         self.msync = msync
         self.cpuCount = cpuCount
@@ -81,6 +86,7 @@ public struct UserOverrides: Sendable, Equatable, Codable {
         self.arguments = arguments
         self.maxFrameRate = maxFrameRate
         self.noExecute = noExecute
+        self.wined3dExecutables = wined3dExecutables
     }
 }
 

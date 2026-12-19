@@ -55,6 +55,24 @@ public enum LogExplainer {
         }
     }
 
+    /// The executables in which Direct3D 9 failed to initialize, so the process ended before its
+    /// entry point, by file name. The engine's own (mtld3d) read a packed game's import table
+    /// that the loader had already filled in (athei/mtld3d#1459). The loader names the
+    /// executable on the line after its error.
+    public static func executablesWhereD3D9FailedToStart(in log: String) -> [String] {
+        var names: [String] = [], failed = false
+        for line in log.split(whereSeparator: \.isNewline) {
+            if line.contains(#"loader_init "d3d9.dll" failed to initialize"#) {
+                failed = true
+            } else if failed, let path = capture(#"Initializing dlls for L"(.+)" failed"#, String(line)) {
+                failed = false
+                let name = String(path.split(separator: "\\").last ?? Substring(path))
+                if !names.contains(name) { names.append(name) }
+            }
+        }
+        return names
+    }
+
     static func capture(_ pattern: String, _ text: String) -> String? {
         guard let regex = try? NSRegularExpression(pattern: pattern),
               let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),

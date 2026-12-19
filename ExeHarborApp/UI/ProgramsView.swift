@@ -304,6 +304,18 @@ struct ProgramDetailView: View {
                     Text("Some older launchers crash with no-execute protection, because they run code from memory they did not make executable. ExeHarbor turns it off for a program that crashed so and then showed a window without it.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
+                // Set by ExeHarbor after the engine's Direct3D 9 failed to start (Library.retriesWithWined3d).
+                let wined3dNames = (program.overrides.wined3dExecutables ?? [:]).filter { $0.value == library.descriptor.folderName }.keys.sorted()
+                if !wined3dNames.isEmpty {
+                    LabeledContent("Direct3D 9 through wined3d") { Text(verbatim: wined3dNames.joined(separator: ", ")) }
+                    Text("The engine's own Direct3D 9 failed to start in these programs, so ExeHarbor gave them wined3d, which is slower. A new engine tries its own again.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Button("Try the Engine's Direct3D 9 Again") {
+                        var overrides = program.overrides
+                        overrides.wined3dExecutables = nil
+                        library.setOverrides(overrides, for: program)
+                    }
+                }
             }
             if shaderBytes > 0 {
                 Section("Shader Cache") {
