@@ -25,6 +25,9 @@ public struct Mach9Adapter: EngineAdapter {
         // Read only where the wineserver session starts (msync, CPU count):
         // ServerKeeper starts the session with the same values.
         env.merge(Self.sessionEnvironment(msync: plan.msync, cpuCount: plan.cpuCount)) { _, new in new }
+        // Its errors only: a 32-bit process whose exception handling overflows the 64-bit stack
+        // says so there and nowhere else (LogExplainer.showsNoExecuteCrash).
+        env["WINEDEBUG"] = "-all,err+virtual"
         // The Performance Overlay's frame rate: the HUD invisible, its frame times in the log.
         if plan.metalHUD { env.merge(FrameLog.environment) { _, new in new } }
         // Metal paces the frames; measured: 85 on a 170 Hz display gives 85 fps. DXMT expects a
@@ -38,6 +41,8 @@ public struct Mach9Adapter: EngineAdapter {
         if plan.hidesD3D12, !plan.isInstallerPackage { settings.append("dll_overrides=d3d12,d3d12core=") }
         // By name, so it reaches the game itself when a launcher of the same name starts it.
         if plan.unrealD3D11, !plan.isInstallerPackage { settings.append("arguments=-dx11") }
+        // The program's own: the programs it starts keep the engine's no-execute.
+        if !plan.noExecute, !plan.isInstallerPackage { settings.append("force_nx=false") }
         // No Chromium sandbox either: Wine is no security boundary, and Chromium's ARM64 builds
         // stop at its checks (Bitwarden's portable build crashes with a breakpoint without it).
         if plan.drawsWithChromium, !plan.isInstallerPackage {

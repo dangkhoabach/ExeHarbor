@@ -42,6 +42,19 @@ public enum LogExplainer {
         return found
     }
 
+    /// A 32-bit program that ran code from memory it had not made executable, with no-execute
+    /// on (UserOverrides.noExecute): unhandled, Wine says it faulted on execute access; handled
+    /// by its own code, the exceptions nest until the 64-bit stack, above 4 GB, overflows
+    /// (AvatarStar's launcher, which patches kernel32 through a page it made read/write).
+    public static func showsNoExecuteCrash(in log: String) -> Bool {
+        log.split(whereSeparator: \.isNewline).contains { line in
+            if line.contains("Unhandled page fault on execute access") { return true }
+            guard line.contains("virtual_setup_exception stack overflow"),
+                  let stack = capture(#" stack 0x([0-9a-f]+) "#, String(line)) else { return false }
+            return (UInt64(stack, radix: 16) ?? 0) > 0xFFFF_FFFF
+        }
+    }
+
     static func capture(_ pattern: String, _ text: String) -> String? {
         guard let regex = try? NSRegularExpression(pattern: pattern),
               let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),

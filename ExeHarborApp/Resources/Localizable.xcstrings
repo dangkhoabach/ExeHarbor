@@ -1141,6 +1141,16 @@
         }
       }
     },
+    "No-execute protection (faster for 32-bit programs)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chống thực thi vùng nhớ dữ liệu (nhanh hơn cho chương trình 32-bit)"
+          }
+        }
+      }
+    },
     "Not run yet." : {
       "localizations" : {
         "vi" : {
@@ -1667,6 +1677,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ký bởi"
+          }
+        }
+      }
+    },
+    "Some older launchers crash with no-execute protection, because they run code from memory they did not make executable. ExeHarbor turns it off for a program that crashed so and then showed a window without it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một số launcher cũ bị tắt ngang khi bật chống thực thi, vì chúng chạy mã trong vùng nhớ chưa được cho phép thực thi. ExeHarbor tự tắt nó cho chương trình nào gặp lỗi đó rồi hiện được cửa sổ khi đã tắt."
           }
         }
       }

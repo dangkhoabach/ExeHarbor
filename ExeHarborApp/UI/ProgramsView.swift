@@ -216,6 +216,8 @@ struct ProgramDetailView: View {
     private var launches: [LaunchRecord] { (try? library.database?.launches(of: program.id)) ?? [] }
     private var findings: [LogFinding] { LogExplainer.findings(in: log) }
     private var isSteamGame: Bool { program.steamAppID != nil }
+    /// Run by the engine's translator, where no-execute applies (UserOverrides.noExecute).
+    private var is32Bit: Bool { program.architecture == "x86" && !isSteamGame }
     /// A 3D program, or Steam, which starts games.
     private var drawsGames: Bool {
         !program.graphicsAPIs.isDisjoint(with: Library.threeD)
@@ -260,6 +262,9 @@ struct ProgramDetailView: View {
                         Text("wined3d (most compatible, slower)").tag(GraphicsBackend.wined3d)
                     }
                     Toggle("Fast synchronization (msync)", isOn: overrideBinding(\.msync, default: true))
+                    if is32Bit {
+                        Toggle("No-execute protection (faster for 32-bit programs)", isOn: overrideBinding(\.noExecute, default: true))
+                    }
                     Picker("Processor cores reported", selection: overrideBinding(\.cpuCount, default: nil)) {
                         Text("All").tag(Int?.none)
                         ForEach([1, 2, 4, 6, 8], id: \.self) { Text(verbatim: "\($0)").tag(Int?.some($0)) }
@@ -293,6 +298,10 @@ struct ProgramDetailView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 } else {
                     Text("Settings apply the next time it starts. msync and the core count apply when its environment starts anew.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if is32Bit {
+                    Text("Some older launchers crash with no-execute protection, because they run code from memory they did not make executable. ExeHarbor turns it off for a program that crashed so and then showed a window without it.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

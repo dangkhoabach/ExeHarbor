@@ -48,6 +48,8 @@ public struct LaunchPlan: Sendable, Equatable {
     public var hidesD3D12 = false
     /// `-dx11` for an Unreal Engine game (ProgramFacts.isUnrealWithD3D11).
     public var unrealD3D11 = false
+    /// No-execute in a 32-bit process, which the engine keeps on (UserOverrides.noExecute).
+    public var noExecute = true
     /// A file of compatdb rules the engine reads besides `WINE_COMPATDB`
     /// (`WINE_COMPATDB_FILE`), with rules for the processes the program starts (for Steam, its games).
     public var rulesFile: URL?
@@ -64,15 +66,21 @@ public struct UserOverrides: Sendable, Equatable, Codable {
     public var metalHUD: Bool?
     public var arguments: [String]?
     public var maxFrameRate: Int?
+    /// No-execute in a 32-bit process. The engine keeps it on so that its translator (FEX) does
+    /// not translate code again whenever writable memory changes; false gives Wine's behaviour,
+    /// off for an executable without the NX_COMPAT flag, as Windows runs it. A program that runs
+    /// code from memory it did not make executable (a launcher that patches code) needs that.
+    public var noExecute: Bool?
 
     public init(graphics: GraphicsBackend? = nil, msync: Bool? = nil, cpuCount: Int? = nil,
-                metalHUD: Bool? = nil, arguments: [String]? = nil, maxFrameRate: Int? = nil) {
+                metalHUD: Bool? = nil, arguments: [String]? = nil, maxFrameRate: Int? = nil, noExecute: Bool? = nil) {
         self.graphics = graphics
         self.msync = msync
         self.cpuCount = cpuCount
         self.metalHUD = metalHUD
         self.arguments = arguments
         self.maxFrameRate = maxFrameRate
+        self.noExecute = noExecute
     }
 }
 
@@ -113,6 +121,9 @@ public enum LaunchPlanner {
 
         if let v = overrides.maxFrameRate {
             reasons.append(.init(setting: "maxFrameRate", value: "\(v)", source: .user, note: ""))
+        }
+        if let v = overrides.noExecute {
+            reasons.append(.init(setting: "noExecute", value: "\(v)", source: .user, note: ""))
         }
 
         var arguments = rule?.set?.arguments ?? []
@@ -159,7 +170,8 @@ public enum LaunchPlanner {
             drawsWithChromium: facts.drawsWithChromium,
             chromiumGPUInProcess: chromiumGPUInProcess,
             hidesD3D12: hidesD3D12,
-            unrealD3D11: unrealD3D11)
+            unrealD3D11: unrealD3D11,
+            noExecute: overrides.noExecute ?? true)
     }
 
 }

@@ -67,6 +67,10 @@ final class Library {
     private var baselineTried: Set<UUID> = []
     private var baselineRunning: [UUID: Task<Void, Never>] = [:]
     private var environmentsSwept = false
+    /// 32-bit programs that crashed with no-execute on, given one more run with it off this
+    /// session (retriesWithoutNoExecute), and those in that run, kept off once a window shows.
+    private var noExecuteTried: Set<UUID> = []
+    private var noExecuteTrials: Set<UUID> = []
     private var baselinePart: String?
     /// Long work in progress, shown as a banner ("Installing Notepad++…").
     private(set) var activity: String?
@@ -575,6 +579,7 @@ final class Library {
         let identity = ProgramIdentity(fileName: program.executable.lastPathComponent, productName: facts.name,
                                        companyName: facts.company, version: facts.version, folder: program.executable.deletingLastPathComponent())
         var plan = LaunchPlanner.plan(for: program.executable, facts: facts, rules: compat.rules(for: identity), overrides: program.overrides)
+        if noExecuteTrials.contains(program.id) { plan.noExecute = false }
         if program.overrides.arguments == nil, !program.arguments.isEmpty { plan.arguments = program.arguments }
         // The frame times (an invisible Metal HUD) belong to the Performance Overlay extension.
         if !AppExtension.performanceOverlay.isAdded { plan.metalHUD = false }
@@ -739,6 +744,11 @@ final class Library {
             let ms = await WindowWatcher.firstWindow(of: pid, orNewWindowUnder: folder, since: date)
             starting.remove(program.id)
             if let ms, let launchID { try? database?.setFirstWindow(ofLaunch: launchID, ms: ms) }
+            if ms != nil, noExecuteTrials.remove(program.id) != nil, let current = programs.first(where: { $0.id == program.id }) {
+                var overrides = current.overrides
+                overrides.noExecute = false
+                setOverrides(overrides, for: current)
+            }
         }
     }
 
@@ -757,14 +767,35 @@ final class Library {
         }
         running.removeAll { $0.id == pid }
         if let programID = item.programID { starting.remove(programID) }
+        // A run without no-execute that showed no window: the next start has it again.
+        if let programID = item.programID, noExecuteTrials.remove(programID) != nil,
+           let program = programs.first(where: { $0.id == programID }) {
+            _ = try? makeShortcut(for: program)
+        }
         guard let launchID = item.launchID,
               let launch = try? database?.launch(launchID), launch.endedAt == nil else { return }
         try? database?.setEnded(launch: launchID, at: Date())
         // Gone within seconds without a window: say so, instead of nothing happening. Not for a
         // Steam game, which has no diagnostics run of its own and whose launcher may end so.
         if launch.firstWindowMs == nil, Date().timeIntervalSince(launch.startedAt) < 15, steamGame == nil {
+            if let program = programs.first(where: { $0.id == item.programID }), retriesWithoutNoExecute(program, log: launch.logPath) { return }
             errorMessage = String(localized: "\(item.name) closed right after it started, without showing a window. Open it in Programs and choose Run with Diagnostics to see why.", bundle: AppLocale.bundle)
         }
+    }
+
+    /// A 32-bit program that crashed at once running code from memory it had not made
+    /// executable (LogExplainer.showsNoExecuteCrash), as a launcher that patches code does: it
+    /// runs once more with no-execute off, as Windows runs it, and keeps it off if a window shows.
+    /// Once a session, and only while it has no-execute as the engine sets it.
+    private func retriesWithoutNoExecute(_ program: ProgramRecord, log: String?) -> Bool {
+        guard program.architecture == "x86", program.overrides.noExecute == nil, !noExecuteTried.contains(program.id),
+              let log, let text = try? String(contentsOfFile: log, encoding: .utf8),
+              LogExplainer.showsNoExecuteCrash(in: text) else { return false }
+        logger.info("\(program.name, privacy: .public) crashed with no-execute on: once more with it off")
+        noExecuteTried.insert(program.id)
+        noExecuteTrials.insert(program.id)
+        launch(program)
+        return true
     }
 
     /// Wine Mono or the .NET Desktop Runtime, when the program needs one its

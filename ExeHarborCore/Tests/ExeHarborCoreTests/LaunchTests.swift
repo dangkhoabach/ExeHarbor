@@ -86,6 +86,13 @@ struct LaunchPlanTests {
         #expect(user.reasons.contains { $0.setting == "graphics" && $0.source == .user })
     }
 
+    @Test func noExecuteStaysOnUnlessTurnedOff() {
+        #expect(LaunchPlanner.plan(for: exe, facts: facts, rules: []).noExecute)
+        let off = LaunchPlanner.plan(for: exe, facts: facts, rules: [], overrides: UserOverrides(noExecute: false))
+        #expect(!off.noExecute)
+        #expect(off.reasons.contains { $0.setting == "noExecute" && $0.value == "false" && $0.source == .user })
+    }
+
 }
 
 @Suite("Mach9 adapter")
@@ -102,7 +109,8 @@ struct AdapterTests {
     @Test func environmentOfAPlainLaunch() {
         let command = adapter.command(for: plan("/P/drive_c/App/app.exe"), prefix: prefix)
         #expect(command.environment["WINEPREFIX"] == "/P")
-        #expect(command.environment["WINEDEBUG"] == "-all")
+        // The errors of memory handling only, where a crash of no-execute shows (LogExplainer.showsNoExecuteCrash).
+        #expect(command.environment["WINEDEBUG"] == "-all,err+virtual")
         #expect(command.environment["WINEMSYNC"] == "1")
         #expect(command.environment["WINENCPU"] == nil)
         #expect(command.environment["WINE_COMPATDB"] == nil)
@@ -122,6 +130,15 @@ struct AdapterTests {
         #expect(command.environment["WINENCPU"] == "4")
         #expect(command.environment["MTL_HUD_ENABLED"] == "1")
         #expect(command.environment["WINE_COMPATDB"] == "exe=g.exe;d3d9=wined3d;dxgi=wined3d")
+    }
+
+    @Test func noExecuteOffIsTheProgramsOwnRule() {
+        var launcher = plan("/Games/AvatarStar.exe")
+        launcher.noExecute = false
+        #expect(adapter.command(for: launcher, prefix: prefix).environment["WINE_COMPATDB"] == "exe=AvatarStar.exe;force_nx=false")
+        var installer = plan("/Downloads/tool.msi")
+        installer.noExecute = false
+        #expect(adapter.command(for: installer, prefix: prefix).environment["WINE_COMPATDB"] == nil)
     }
 
     @Test func theOverlayGetsFrameTimesOnlyWhereItIsOn() {
@@ -306,6 +323,18 @@ struct LogTests {
         #expect(LogFinding.missingDLL("msvcp140.dll").fix == .vcRedist)
         #expect(LogFinding.needsWineMono.fix == .wineMono)
         #expect(LogFinding.missingDLL("winscard.dll").fix == nil)
+    }
+
+    @Test func recognisesACrashOfNoExecute() {
+        // Lines from AvatarStar's launcher (handled, nested until the 64-bit stack overflows) and a probe (unhandled).
+        #expect(LogExplainer.showsNoExecuteCrash(in: """
+        compatdb:   force_nx = true, built-in
+        0024:err:virtual:virtual_setup_exception stack overflow 464 bytes addr 0x6fcc0e5cc254 stack 0x100000e30 (0x100000000-0x100001000-0x1000ffb80)
+        """))
+        #expect(LogExplainer.showsNoExecuteCrash(in: "wine: Unhandled page fault on execute access to 00D00000 at address 00D00000 (thread 0024), starting debugger..."))
+        // A 32-bit program's own stack, below 4 GB, is a recursion of its own; a fault on reading is no sign either.
+        #expect(!LogExplainer.showsNoExecuteCrash(in: "0024:err:virtual:virtual_setup_exception stack overflow 1024 bytes addr 0x401000 stack 0x30f00 (0x30000-0x31000-0x130000)"))
+        #expect(!LogExplainer.showsNoExecuteCrash(in: "wine: Unhandled page fault on read access to 00000000 at address 00401000 (thread 0024), starting debugger..."))
     }
 
     @Test func readsTheGraphicsTheEngineChose() {
