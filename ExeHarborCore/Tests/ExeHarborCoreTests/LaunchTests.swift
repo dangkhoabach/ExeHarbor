@@ -174,13 +174,13 @@ struct AdapterTests {
         let old = LaunchPlanner.plan(for: obsidian, facts: chromium, rules: [], engine: .mach9v040)
         #expect(old.drawsWithChromium && old.chromiumGPUInProcess)
         #expect(old.reasons.contains { $0.value == "--in-process-gpu --no-sandbox" })
-        let new = LaunchPlanner.plan(for: obsidian, facts: chromium, rules: [], engine: .mach9v080)
+        let new = LaunchPlanner.plan(for: obsidian, facts: chromium, rules: [], engine: .mach9v081)
         #expect(new.drawsWithChromium && !new.chromiumGPUInProcess)
         #expect(new.reasons.contains { $0.value == "--no-sandbox" })
         chromium.drawsWithChromium = false
         #expect(!LaunchPlanner.plan(for: obsidian, facts: chromium, rules: [], engine: .mach9v040).drawsWithChromium)
         #expect(!EngineDescriptor.mach9v040.drawsIntoOtherProcessesWindows)
-        #expect(EngineDescriptor.mach9v080.drawsIntoOtherProcessesWindows)
+        #expect(EngineDescriptor.mach9v081.drawsIntoOtherProcessesWindows)
     }
 
     @Test func d3d12IsHiddenFromProgramsThatCanDrawAnotherWay() {

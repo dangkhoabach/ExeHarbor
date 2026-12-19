@@ -49,7 +49,7 @@ Commit the version change afterwards (`+ Release +`), and tag that commit.
 
 The engines are pinned in `ExeHarborCore/Sources/ExeHarborCore/Engine/EngineDescriptor.swift`:
 URL, SHA-256, size, the Developer ID team of the loader and the first macOS each runs on. A Mac
-gets the newest one its macOS runs (0.8.0 from macOS 27, 0.4.0 on macOS 26). Moving to a new
+gets the newest one its macOS runs (0.8.1 from macOS 27, 0.4.0 on macOS 26). Moving to a new
 engine release is a release of ExeHarbor:
 
 1. Download the new `wine-v*-macos-arm64.tar.xz`, compute its SHA-256, check the loader with
