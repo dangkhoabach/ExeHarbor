@@ -105,8 +105,8 @@ final class Library {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification,
                                                           object: nil, queue: .main) { note in
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            let pid = app?.processIdentifier
-            MainActor.assumeIsolated { if let pid { Library.shared.processEnded(pid) } }
+            let pid = app?.processIdentifier, bundleID = app?.bundleIdentifier, launchedAt = app?.launchDate
+            MainActor.assumeIsolated { if let pid { Library.shared.processEnded(pid, bundleID: bundleID, launchedAt: launchedAt) } }
         }
         knownApps = Set(NSWorkspace.shared.runningApplications.map(\.processIdentifier))
         appsObservation = NSWorkspace.shared.observe(\.runningApplications) { _, _ in
@@ -707,7 +707,11 @@ final class Library {
             config = LaunchConfig.forwarding(to: steamApp, arguments: [SteamLibrary.runAddress(appID)])
         } else {
             var command = adapter.command(for: plan ?? self.plan(for: program), prefix: prefix(of: program.environmentID))
-            if diagnostic { command.environment["WINEDEBUG"] = "err+all,warn+module,fixme-all" }
+            if diagnostic {
+                command.environment["WINEDEBUG"] = "err+all,warn+module,fixme-all"
+                // With the debugger, whose backtrace goes in the log.
+                command.environment["WINEDLLOVERRIDES"] = command.environment["WINEDLLOVERRIDES"]?.replacingOccurrences(of: ";winedbg.exe=d", with: "")
+            }
             config = LaunchConfig.text(command, log: storage.logs.appendingPathComponent("\(program.id.uuidString).log"))
         }
         if let path = program.shortcutPath, FileManager.default.fileExists(atPath: path) {
@@ -752,8 +756,11 @@ final class Library {
         }
     }
 
-    private func processEnded(_ pid: pid_t) {
-        guard let item = running.first(where: { $0.id == pid }) else { return }
+    private func processEnded(_ pid: pid_t, bundleID: String?, launchedAt: Date?) {
+        guard let item = running.first(where: { $0.id == pid }) else {
+            if let bundleID, let launchedAt { shortcutRunEnded(bundleID: bundleID, launchedAt: launchedAt) }
+            return
+        }
         let steamGame = programs.first { $0.id == item.programID && $0.steamAppID != nil }
         // A Steam game goes on while another process of its own runs (its launcher, or the game it started).
         if let steamGame, let next = NSWorkspace.shared.runningApplications.first(where: {
@@ -787,15 +794,31 @@ final class Library {
     /// executable (LogExplainer.showsNoExecuteCrash), as a launcher that patches code does: it
     /// runs once more with no-execute off, as Windows runs it, and keeps it off if a window shows.
     /// Once a session, and only while it has no-execute as the engine sets it.
-    private func retriesWithoutNoExecute(_ program: ProgramRecord, log: String?) -> Bool {
+    /// - Parameter marker: where this run's lines start in the log, its last line that has it.
+    private func retriesWithoutNoExecute(_ program: ProgramRecord, log: String?, from marker: String? = nil) -> Bool {
         guard program.architecture == "x86", program.overrides.noExecute == nil, !noExecuteTried.contains(program.id),
-              let log, let text = try? String(contentsOfFile: log, encoding: .utf8),
-              LogExplainer.showsNoExecuteCrash(in: text) else { return false }
+              let data = log.flatMap({ FileManager.default.contents(atPath: $0) }) else { return false }
+        // Bytes that are no UTF-8 (a launcher's own output) keep the rest readable.
+        var text = String(decoding: data, as: UTF8.self)
+        if let marker, let start = text.range(of: marker, options: .backwards) { text = String(text[start.lowerBound...]) }
+        guard LogExplainer.showsNoExecuteCrash(in: text) else { return false }
         logger.info("\(program.name, privacy: .public) crashed with no-execute on: once more with it off")
         noExecuteTried.insert(program.id)
         noExecuteTrials.insert(program.id)
         launch(program)
         return true
+    }
+
+    /// A program started from its shortcut (the Dock, Spotlight, Finder), not from here, that ended
+    /// within seconds. macOS lists such a process only once the engine's Mac driver starts, so one
+    /// that crashed before is seen only as it ends. Its log goes on after the runs before; this
+    /// run's lines start at the engine's line for its program. Not Steam, whose shortcut a game's
+    /// opens again to hand it the game, and which then ends.
+    private func shortcutRunEnded(bundleID: String, launchedAt: Date) {
+        guard Date().timeIntervalSince(launchedAt) < 15,
+              let program = programs.first(where: { ShortcutAppBuilder.bundleID(for: $0.id) == bundleID }),
+              program.steamAppID == nil, !program.isSteamClient, !starting.contains(program.id) else { return }
+        _ = retriesWithoutNoExecute(program, log: logFile(of: program).path, from: "compatdb: \(program.executable.lastPathComponent) [")
     }
 
     /// Wine Mono or the .NET Desktop Runtime, when the program needs one its

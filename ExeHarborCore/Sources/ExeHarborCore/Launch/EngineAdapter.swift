@@ -21,7 +21,9 @@ public struct Mach9Adapter: EngineAdapter {
     public init(layout: EngineLayout) { self.layout = layout }
 
     public func command(for plan: LaunchPlan, prefix: URL) -> LaunchCommand {
-        var env = EnvironmentStore.baseEnvironment(prefix: prefix)
+        // No debugger after a crash: winedbg takes minutes over a 32-bit process under FEX (263 s
+        // for one fault), and the program only ends after it. A run with diagnostics gets it back.
+        var env = EnvironmentStore.baseEnvironment(prefix: prefix, extraOverrides: ["winedbg.exe"])
         // Read only where the wineserver session starts (msync, CPU count):
         // ServerKeeper starts the session with the same values.
         env.merge(Self.sessionEnvironment(msync: plan.msync, cpuCount: plan.cpuCount)) { _, new in new }

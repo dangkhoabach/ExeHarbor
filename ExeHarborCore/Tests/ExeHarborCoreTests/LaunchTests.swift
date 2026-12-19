@@ -115,6 +115,8 @@ struct AdapterTests {
         #expect(command.environment["WINENCPU"] == nil)
         #expect(command.environment["WINE_COMPATDB"] == nil)
         #expect(command.environment["WINEDLLOVERRIDES"]?.contains("winemenubuilder.exe=d") == true)
+        // A crashed program ends at once instead of minutes later, after the debugger.
+        #expect(command.environment["WINEDLLOVERRIDES"]?.contains(";winedbg.exe=d") == true)
         // The engine's PowerShell stub answers 0 to anything; installers decide better without it.
         #expect(command.environment["WINEDLLOVERRIDES"]?.contains("powershell.exe=d") == true)
         // .NET through NLS: the engine's ICU crashes next to Microsoft's Visual C++ runtime.
