@@ -41,7 +41,8 @@ public struct ProgramFacts: Sendable, Equatable {
     public var importsD3D12 = false
     /// An Unreal Engine game that has both a Direct3D 11 and a Direct3D 12
     /// renderer (ProgramInspector.unrealGame): its D3D12 one stays black on
-    /// the engine, its D3D11 one draws.
+    /// the engine, its D3D11 one draws. Not one that puts another renderer's
+    /// flag on its own command line (ProgramInspector.takesDirect3D11).
     public var isUnrealWithD3D11 = false
 
     /// Whether anything known stops it outright.
@@ -71,7 +72,7 @@ public enum ProgramInspector {
         let isOwnFolder = !isSharedUserFolder(folder)
         let siblings = isOwnFolder ? listing(of: folder, depth: 2) : []
         let graphics = pe.graphicsAPIs.union(namedGraphics(in: url)).union(isOwnFolder ? neighbourGraphics(in: folder, siblings: siblings) : [])
-        let unreal = isOwnFolder ? unrealGame(for: url).map { $0 == url ? graphics : namedGraphics(in: $0) } : nil
+        let unreal = isOwnFolder ? unrealGame(for: url) : nil
         return ProgramFacts(
             name: name,
             company: strings["CompanyName"],
@@ -83,7 +84,58 @@ public enum ProgramInspector {
             risks: risks(pe, siblings: siblings, scanNeighbours: isOwnFolder, engineModules: engineModules),
             drawsWithChromium: isOwnFolder && isChromium(siblings: siblings),
             importsD3D12: pe.imports.contains("d3d12.dll") || isOwnFolder && neighbourImports(in: folder, siblings: siblings).contains("d3d12.dll"),
-            isUnrealWithD3D11: unreal?.isSuperset(of: [.direct3D11, .direct3D12]) ?? false)
+            isUnrealWithD3D11: unreal.map { takesDirect3D11($0, graphics: $0 == url ? graphics : namedGraphics(in: $0)) } ?? false)
+    }
+
+    /// Whether the Unreal game `game` (whose Direct3D and Vulkan DLLs are
+    /// `graphics`) starts with `-dx11`: it has both renderers and does not put
+    /// the flag of another one on its own command line. Hogwarts Legacy adds
+    /// " -dx12 " itself, and Unreal stops at once when a second flag comes from outside.
+    static func takesDirect3D11(_ game: URL, graphics: Set<GraphicsAPI>) -> Bool {
+        graphics.isSuperset(of: [.direct3D11, .direct3D12]) && rendererFlagsOfItsOwn(in: game).isSubset(of: [.direct3D11])
+    }
+
+    /// The renderers whose command-line flag ("-dx12", "-d3d12", "-dx11", "-d3d11",
+    /// "-vulkan", "-opengl") the program holds as a string of its own, spaces
+    /// around it allowed, ASCII or UTF-16: text it adds to its command line.
+    /// A flag inside a longer text, such as Unreal's message naming all four, does not count.
+    static func rendererFlagsOfItsOwn(in url: URL) -> Set<GraphicsAPI> {
+        guard let data = try? Data(contentsOf: url, options: .alwaysMapped) else { return [] }
+        return data.withUnsafeBytes { rendererFlags(in: $0) }
+    }
+
+    static func rendererFlags(in bytes: UnsafeRawBufferPointer) -> Set<GraphicsAPI> {
+        let flags: [(name: StaticString, api: GraphicsAPI)] = [
+            ("dx12", .direct3D12), ("d3d12", .direct3D12), ("dx11", .direct3D11), ("d3d11", .direct3D11),
+            ("vulkan", .vulkan), ("opengl", .openGL),
+        ]
+        var found = Set<GraphicsAPI>()
+        let count = bytes.count
+        /// The character at `i` (one byte, or two for UTF-16 whose second is 0), or nil.
+        func char(_ i: Int, _ stride: Int) -> UInt8? {
+            guard i >= 0, i + stride <= count else { return nil }
+            if stride == 2, bytes[i + 1] != 0 { return nil }
+            return bytes[i]
+        }
+        func isEnd(_ i: Int, _ stride: Int) -> Bool {
+            i < 0 || i + stride > count || (0..<stride).allSatisfy { bytes[i + $0] == 0 }
+        }
+        for i in 0..<count where bytes[i] == 0x2D {      // -
+            for stride in [1, 2] {
+                guard char(i, stride) == 0x2D else { continue }
+                var start = i - stride
+                while char(start, stride) == 0x20 { start -= stride }
+                guard isEnd(start, stride) else { continue }
+                for flag in flags {
+                    let n = flag.name.utf8CodeUnitCount, p = flag.name.utf8Start
+                    guard (0..<n).allSatisfy({ k in char(i + (k + 1) * stride, stride).map { $0 | 0x20 } == p[k] }) else { continue }
+                    var end = i + (n + 1) * stride
+                    while char(end, stride) == 0x20 { end += stride }
+                    if isEnd(end, stride) { found.insert(flag.api) }
+                }
+            }
+        }
+        return found
     }
 
     /// The executable of the Unreal Engine game `url` belongs to: `url` itself
@@ -103,8 +155,8 @@ public enum ProgramInspector {
             .first { fm.fileExists(atPath: $0.path) }
     }
 
-    /// The Unreal games of a Steam library (`steamapps/common`) that have a
-    /// Direct3D 11 renderer: Steam starts them, so ExeHarbor never inspects them on launch.
+    /// The Unreal games of a Steam library (`steamapps/common`) that start with
+    /// `-dx11` (takesDirect3D11): Steam starts them, so ExeHarbor never inspects them on launch.
     public static func unrealGamesWithD3D11(in common: URL) -> [URL] {
         let fm = FileManager.default
         let games = (try? fm.contentsOfDirectory(at: common, includingPropertiesForKeys: nil)) ?? []
@@ -112,7 +164,7 @@ public enum ProgramInspector {
             ((try? fm.contentsOfDirectory(atPath: game.path)) ?? []).filter { $0 != "Engine" }.flatMap { project in
                 let win64 = game.appendingPathComponent("\(project)/Binaries/Win64")
                 return ((try? fm.contentsOfDirectory(at: win64, includingPropertiesForKeys: nil)) ?? [])
-                    .filter { $0.pathExtension.lowercased() == "exe" && namedGraphics(in: $0).isSuperset(of: [.direct3D11, .direct3D12]) }
+                    .filter { $0.pathExtension.lowercased() == "exe" && takesDirect3D11($0, graphics: namedGraphics(in: $0)) }
             }
         }
     }

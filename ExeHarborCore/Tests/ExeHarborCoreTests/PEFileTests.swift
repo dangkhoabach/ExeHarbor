@@ -210,6 +210,21 @@ struct ProgramInspectorTests {
         #expect(!ProgramInspector.inspect(root.appendingPathComponent("Engine/Binaries/Win64/EpicWebHelper.exe")).isUnrealWithD3D11)
         #expect(ProgramInspector.unrealGamesWithD3D11(in: root.deletingLastPathComponent()).map(\.lastPathComponent) == ["LyraGame.exe"])
 
+        // Unreal's message naming all four flags is not a flag the game adds itself.
+        let utf16 = { (text: String) in Data([0, 0] + text.utf16.flatMap { [UInt8($0 & 0xFF), UInt8($0 >> 8)] } + [0, 0]) }
+        game.overlay = Data("d3d11.dll d3d12.dll".utf8)
+            + utf16("-d3d12, -d3d11, -vulkan, and -opengl are mutually exclusive options") + utf16(" -dx11 ")
+        try game.build().write(to: win64.appendingPathComponent("LyraGame.exe"))
+        #expect(ProgramInspector.inspect(root.appendingPathComponent("LyraGame.exe")).isUnrealWithD3D11)
+        // Hogwarts Legacy puts " -dx12 " on its own command line: a second flag from outside stops it.
+        game.overlay = Data("d3d11.dll d3d12.dll".utf8) + utf16(" -dx12 ")
+        try game.build().write(to: win64.appendingPathComponent("LyraGame.exe"))
+        #expect(!ProgramInspector.inspect(root.appendingPathComponent("LyraGame.exe")).isUnrealWithD3D11)
+        #expect(ProgramInspector.unrealGamesWithD3D11(in: root.deletingLastPathComponent()).isEmpty)
+        game.overlay = Data("d3d11.dll d3d12.dll\0-VULKAN\0".utf8)
+        try game.build().write(to: win64.appendingPathComponent("LyraGame.exe"))
+        #expect(!ProgramInspector.inspect(win64.appendingPathComponent("LyraGame.exe")).isUnrealWithD3D11)
+
         // A game with only a Direct3D 12 renderer keeps it.
         try PEBuilder(imports: ["kernel32.dll"], delayImports: ["d3d12.dll"]).build().write(to: win64.appendingPathComponent("LyraGame.exe"))
         #expect(!ProgramInspector.inspect(root.appendingPathComponent("LyraGame.exe")).isUnrealWithD3D11)
