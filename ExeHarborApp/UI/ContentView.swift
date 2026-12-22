@@ -1,12 +1,11 @@
 import ExeHarborCore
 import SwiftUI
 
-/// Sidebar + page, styled like the sibling apps. Until the engine is ready
+/// Sidebar + page, in the app's colours. Until the engine is ready
 /// every page is the first-run screen.
 struct ContentView: View {
     @Bindable private var navigation = AppNavigationState.shared
     @Bindable private var library = Library.shared
-    @FocusState private var sidebarFocused: Bool
     // A sheet on macOS does not get the window's `\.locale` override: passed on by hand.
     @Environment(\.locale) private var locale
 
@@ -14,19 +13,8 @@ struct ContentView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(selection: Binding(get: { selection }, set: { if let v = $0 { navigation.sidebarSelection = v } })) {
-                Section("Library") {
-                    ForEach(SidebarSection.library, id: \.self) { row($0) }
-                }
-                Section("Tools") {
-                    ForEach(SidebarSection.tools, id: \.self) { row($0) }
-                }
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                SidebarSettingsRow(isSelected: selection == .settings) { navigation.sidebarSelection = .settings }
-            }
-            .navigationSplitViewColumnWidth(min: 190, ideal: 210)
-            .focused($sidebarFocused)
+            Sidebar()
+                .navigationSplitViewColumnWidth(min: 190, ideal: 216)
         } detail: {
             Group {
                 if library.engineState != .ready && selection != .settings {
@@ -43,8 +31,7 @@ struct ContentView: View {
             .overlay(alignment: .bottom) { ActivityBanner() }
         }
         .frame(minWidth: 820, minHeight: 540)
-        .onAppear { sidebarFocused = true }
-        .onChange(of: navigation.sidebarSelection) { _, _ in sidebarFocused = true }
+        .toggleStyle(AccentSwitch())
         .sheet(item: $library.inspection) { InspectionSheet(inspection: $0).environment(\.locale, locale) }
         .alert("Something went wrong", isPresented: Binding(get: { library.errorMessage != nil },
                                                             set: { if !$0 { library.errorMessage = nil } })) {
@@ -52,17 +39,6 @@ struct ContentView: View {
         } message: {
             Text(verbatim: library.errorMessage ?? "")
         }
-    }
-
-    private func row(_ section: SidebarSection) -> some View {
-        Label {
-            Text(section.title).lineLimit(1)
-        } icon: {
-            Image(systemName: section.systemImage)
-                .foregroundStyle(section == selection ? Color.primary : Color.secondary)
-        }
-        .badge(section == .running && !library.running.isEmpty ? library.running.count : 0)
-        .tag(section)
     }
 
     @ViewBuilder
@@ -82,6 +58,7 @@ struct ContentView: View {
 /// Long work in progress, floating at the bottom of the page.
 struct ActivityBanner: View {
     private var library = Library.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         // Animated here only: on the page, it would animate the toolbar too.
@@ -101,7 +78,7 @@ struct ActivityBanner: View {
         .glassEffect(.regular, in: .capsule)
         .padding(.horizontal, 24)
         .padding(.bottom, 16)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
         .accessibilityElement(children: .combine)
     }
 }
@@ -127,21 +104,22 @@ struct OnboardingView: View {
     var body: some View {
         VStack(spacing: 16) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
-            Text(title).font(.title.bold())
+            Text(title).font(.title.bold()).foregroundStyle(Palette.text)
             Text(introduction)
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondaryText)
                 .frame(maxWidth: 520)
             state
             Text("A Windows program runs with your user's rights on this Mac. Run only programs you trust.")
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.mutedText)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 520)
                 .padding(.top, 8)
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Palette.background)
     }
 
     @ViewBuilder
@@ -152,11 +130,11 @@ struct OnboardingView: View {
         case .missing:
             VStack(spacing: 8) {
                 Button(download) { library.installEngine() }
-                    .buttonStyle(.borderedProminent)
+                    .primaryButton()
                     .controlSize(.large)
                 Text("Mach9 \(library.descriptor.version) · \(ByteCountFormatter.string(fromByteCount: library.descriptor.byteCount, countStyle: .file))")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.mutedText)
             }
         case .installing(let step):
             VStack(spacing: 8) {
@@ -171,6 +149,7 @@ struct OnboardingView: View {
                     ProgressView { Text("Checking the signature…") }
                 }
             }
+            .tint(Palette.accent)
             .frame(width: 320)
         case .preparing:
             ProgressView { Text(preparing) }
@@ -179,7 +158,7 @@ struct OnboardingView: View {
             EmptyView()
         case .failed(let message):
             VStack(spacing: 8) {
-                Text(verbatim: message).foregroundStyle(.red).multilineTextAlignment(.center)
+                Text(verbatim: message).foregroundStyle(Palette.danger).multilineTextAlignment(.center)
                 Button("Try Again") { library.installEngine() }
             }
             .frame(maxWidth: 520)

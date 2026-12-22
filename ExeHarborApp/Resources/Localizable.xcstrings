@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ · %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "%@ closed right after it started, without showing a window. Open it in Programs and choose Run with Diagnostics to see why." : {
       "localizations" : {
         "vi" : {
@@ -17,6 +27,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ không cài được (mã %2$@)."
+          }
+        }
+      }
+    },
+    "%@ environment is up" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Môi trường %@ đang chạy"
           }
         }
       }
@@ -41,6 +61,16 @@
         }
       }
     },
+    "%@ s" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ giây"
+          }
+        }
+      }
+    },
     "%@ s to the first window" : {
       "localizations" : {
         "vi" : {
@@ -61,22 +91,42 @@
         }
       }
     },
+    "%@, makes starts faster" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, giúp mở nhanh hơn"
+          }
+        }
+      }
+    },
+    "%lld running" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld đang chạy"
+          }
+        }
+      }
+    },
+    "⌘ works as Ctrl (⌘C, ⌘V, ⌘S)" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘ làm phím Ctrl (⌘C, ⌘V, ⌘S)"
+          }
+        }
+      }
+    },
     "1 minute" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 phút"
-          }
-        }
-      }
-    },
-    "30 seconds" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "30 giây"
           }
         }
       }
@@ -97,6 +147,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bài đo có sẵn của 7-Zip, chạy bằng bản cho Mac, bằng bản Windows ARM64 (không phải dịch mã) và bằng bản Windows x64 (FEX dịch mã). Nó cho thấy việc dịch mã tốn bao nhiêu trên chính máy Mac này. Lần chạy đầu tải 7-Zip từ dự án của nó (khoảng 4 MB)."
+          }
+        }
+      }
+    },
+    "30 seconds" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 giây"
           }
         }
       }
@@ -151,12 +211,22 @@
         }
       }
     },
-    "All" : {
+    "All %lld" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tất cả"
+            "value" : "Tất cả %lld"
+          }
+        }
+      }
+    },
+    "All programs" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tất cả chương trình"
           }
         }
       }
@@ -211,12 +281,12 @@
         }
       }
     },
-    "Automatic (Metal)" : {
+    "Automatic" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tự động (Metal)"
+            "value" : "Tự động"
           }
         }
       }
@@ -361,16 +431,6 @@
         }
       }
     },
-    "Compiled shaders" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shader đã biên dịch"
-          }
-        }
-      }
-    },
     "Console program" : {
       "localizations" : {
         "vi" : {
@@ -451,52 +511,42 @@
         }
       }
     },
-    "Detected graphics" : {
+    "Diagnose" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Đồ họa phát hiện được"
+            "value" : "Chẩn đoán"
           }
         }
       }
     },
-    "Direct3D" : {
+    "Direct3D 9 through wined3d: %@" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Direct3D"
+            "value" : "Direct3D 9 qua wined3d: %@"
           }
         }
       }
     },
-    "Direct3D 11 (DXMT, fastest)" : {
+    "Direct3D 11" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Direct3D 11 (DXMT, nhanh nhất)"
+            "value" : "Direct3D 11"
           }
         }
       }
     },
-    "Direct3D 12 (vkd3d-proton)" : {
+    "Direct3D 12" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Direct3D 12 (vkd3d-proton)"
-          }
-        }
-      }
-    },
-    "Direct3D 9 through wined3d" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Direct3D 9 qua wined3d"
+            "value" : "Direct3D 12"
           }
         }
       }
@@ -541,12 +591,22 @@
         }
       }
     },
-    "Drop a Windows program or installer here, open one from Finder, or choose File › Open Windows Program…." : {
+    "Drop a Windows program or installer here" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Thả một chương trình hoặc trình cài đặt Windows vào đây, mở từ Finder, hoặc chọn Tệp › Mở chương trình Windows…."
+            "value" : "Thả chương trình hoặc trình cài đặt Windows vào đây"
+          }
+        }
+      }
+    },
+    "DXMT, the fastest" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DXMT, nhanh nhất"
           }
         }
       }
@@ -661,12 +721,32 @@
         }
       }
     },
-    "Fast synchronization (msync)" : {
+    "Fast synchronization" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Đồng bộ nhanh (msync)"
+            "value" : "Đồng bộ nhanh"
+          }
+        }
+      }
+    },
+    "Faster for 32-bit programs. Some older launchers crash with it, because they run code from memory they did not make executable; ExeHarbor turns it off for a program that crashed so and then showed a window without it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhanh hơn cho chương trình 32-bit. Một số launcher cũ bị crash khi bật, vì chạy mã từ vùng nhớ chưa được đánh dấu cho phép thực thi; ExeHarbor tự tắt cho chương trình từng crash như vậy rồi hiện được cửa sổ khi tắt."
+          }
+        }
+      }
+    },
+    "first start" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lần đầu"
           }
         }
       }
@@ -681,12 +761,52 @@
         }
       }
     },
+    "For Direct3D 10 and 11. Best when it divides the display's refresh rate: 60 or 40 at 120 Hz, 85 at 170 Hz. For Steam it applies to the games Steam starts." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho Direct3D 10 và 11. Tốt nhất khi là ước của tần số quét màn hình: 60 hoặc 40 ở 120 Hz, 85 ở 170 Hz. Với Steam, nó áp dụng cho các game do Steam mở."
+          }
+        }
+      }
+    },
+    "Found in it: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tìm thấy: %@"
+          }
+        }
+      }
+    },
     "Frame rate limit" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Giới hạn fps"
+          }
+        }
+      }
+    },
+    "Frame rate, CPU, GPU, temperature" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Số khung hình, CPU, GPU, nhiệt độ"
+          }
+        }
+      }
+    },
+    "Games and 3D programs" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Game và chương trình 3D"
           }
         }
       }
@@ -717,6 +837,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lịch sử"
+          }
+        }
+      }
+    },
+    "How long it takes to open" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thời gian mở"
+          }
+        }
+      }
+    },
+    "How many the program is told this Mac has" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Số lõi báo cho chương trình"
+          }
+        }
+      }
+    },
+    "In the harbor" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trong bến"
+          }
+        }
+      }
+    },
+    "In your Applications folder" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trong thư mục Ứng dụng của bạn"
           }
         }
       }
@@ -821,26 +981,6 @@
         }
       }
     },
-    "It needs %@ from the Visual C++ Redistributable: ExeHarbor installs it from Microsoft into its environment before it first runs." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nó cần %@ của Visual C++ Redistributable: ExeHarbor sẽ tải từ Microsoft và cài vào môi trường của nó trước lần chạy đầu."
-          }
-        }
-      }
-    },
-    "It needs %@, which the engine does not have. It may not start." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nó cần %@, thứ engine không có. Có thể nó không khởi động được."
-          }
-        }
-      }
-    },
     "It needs .NET Framework (Wine Mono)." : {
       "localizations" : {
         "vi" : {
@@ -857,6 +997,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nó cần .NET Framework: ExeHarbor sẽ cài Wine Mono vào môi trường của nó trước lần chạy đầu (khoảng 80 MB)."
+          }
+        }
+      }
+    },
+    "It needs %@ from the Visual C++ Redistributable: ExeHarbor installs it from Microsoft into its environment before it first runs." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nó cần %@ của Visual C++ Redistributable: ExeHarbor sẽ tải từ Microsoft và cài vào môi trường của nó trước lần chạy đầu."
+          }
+        }
+      }
+    },
+    "It needs %@, which the engine does not have. It may not start." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nó cần %@, thứ engine không có. Có thể nó không khởi động được."
           }
         }
       }
@@ -1051,6 +1211,16 @@
         }
       }
     },
+    "Mac shortcut" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lối tắt trên Mac"
+          }
+        }
+      }
+    },
     "Mach9 %@ · %@" : {
       "localizations" : {
         "vi" : {
@@ -1067,6 +1237,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dự án Mach9"
+          }
+        }
+      }
+    },
+    "More" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm thao tác"
+          }
+        }
+      }
+    },
+    "Most compatible" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tương thích nhất"
+          }
+        }
+      }
+    },
+    "msync, smoother in most games" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "msync, mượt hơn trong đa số game"
           }
         }
       }
@@ -1091,22 +1291,22 @@
         }
       }
     },
-    "New environments: use my Documents, Downloads, Music, Pictures and Movies" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Môi trường mới: dùng Tài liệu, Tải về, Nhạc, Ảnh và Phim của tôi"
-          }
-        }
-      }
-    },
     "New environments: ⌘ works as Ctrl" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Môi trường mới: ⌘ làm phím Ctrl"
+          }
+        }
+      }
+    },
+    "New environments: use my Documents, Downloads, Music, Pictures and Movies" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Môi trường mới: dùng Tài liệu, Tải về, Nhạc, Ảnh và Phim của tôi"
           }
         }
       }
@@ -1131,6 +1331,16 @@
         }
       }
     },
+    "No program has “%@” in its name." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có chương trình nào có “%@” trong tên."
+          }
+        }
+      }
+    },
     "No programs in it yet." : {
       "localizations" : {
         "vi" : {
@@ -1151,12 +1361,22 @@
         }
       }
     },
-    "No-execute protection (faster for 32-bit programs)" : {
+    "No-execute protection" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chống thực thi vùng nhớ dữ liệu (nhanh hơn cho chương trình 32-bit)"
+            "value" : "Chống thực thi vùng nhớ dữ liệu"
+          }
+        }
+      }
+    },
+    "none" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "không có"
           }
         }
       }
@@ -1231,12 +1451,32 @@
         }
       }
     },
+    "Open .exe" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở .exe"
+          }
+        }
+      }
+    },
     "Open .exe Files with ExeHarbor" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mở tệp .exe bằng ExeHarbor"
+          }
+        }
+      }
+    },
+    "Open again" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở lại"
           }
         }
       }
@@ -1257,6 +1497,44 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mở chương trình Windows…"
+          }
+        }
+      }
+    },
+    "Opened %lld times" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Opened once"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Opened %lld times"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã mở %lld lần"
+          }
+        }
+      }
+    },
+    "Other programs" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chương trình khác"
           }
         }
       }
@@ -1297,6 +1575,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lớp phủ hiệu năng"
+          }
+        }
+      }
+    },
+    "Picks for you, through Metal" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tự chọn giúp bạn, qua Metal"
           }
         }
       }
@@ -1381,12 +1669,12 @@
         }
       }
     },
-    "Processor cores reported" : {
+    "Processor cores" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Số lõi CPU báo cho chương trình"
+            "value" : "Số lõi CPU"
           }
         }
       }
@@ -1427,6 +1715,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thoát"
+          }
+        }
+      }
+    },
+    "Quit %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thoát %@"
           }
         }
       }
@@ -1591,6 +1889,46 @@
         }
       }
     },
+    "Running for %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã chạy %@"
+          }
+        }
+      }
+    },
+    "Running for %@ · window in %@ s" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã chạy %1$@ · cửa sổ sau %2$@ giây"
+          }
+        }
+      }
+    },
+    "Search programs" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tìm chương trình"
+          }
+        }
+      }
+    },
+    "Seconds to the window in the latest starts, oldest first" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Số giây tới khi hiện cửa sổ của các lần mở gần nhất, cũ nhất trước"
+          }
+        }
+      }
+    },
     "Settings" : {
       "localizations" : {
         "vi" : {
@@ -1641,6 +1979,26 @@
         }
       }
     },
+    "Show" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiện"
+          }
+        }
+      }
+    },
+    "Show %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiện %@"
+          }
+        }
+      }
+    },
     "Show ExeHarbor" : {
       "localizations" : {
         "vi" : {
@@ -1671,32 +2029,12 @@
         }
       }
     },
-    "Show the Performance Overlay (frame rate, CPU, GPU, temperature)" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hiện Lớp phủ hiệu năng (số khung hình, CPU, GPU, nhiệt độ)"
-          }
-        }
-      }
-    },
     "Signed by" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ký bởi"
-          }
-        }
-      }
-    },
-    "Some older launchers crash with no-execute protection, because they run code from memory they did not make executable. ExeHarbor turns it off for a program that crashed so and then showed a window without it." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Một số launcher cũ bị tắt ngang khi bật chống thực thi, vì chúng chạy mã trong vùng nhớ chưa được cho phép thực thi. ExeHarbor tự tắt nó cho chương trình nào gặp lỗi đó rồi hiện được cửa sổ khi đã tắt."
           }
         }
       }
@@ -1711,12 +2049,52 @@
         }
       }
     },
+    "Something wrong?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Có trục trặc?"
+          }
+        }
+      }
+    },
+    "Sort By" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sắp xếp theo"
+          }
+        }
+      }
+    },
+    "Start once with a detailed log" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở một lần với log chi tiết"
+          }
+        }
+      }
+    },
     "Start-up" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Khởi động"
+          }
+        }
+      }
+    },
+    "Started just now" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vừa mở"
           }
         }
       }
@@ -1911,22 +2289,22 @@
         }
       }
     },
-    "The frame rate limit applies to Direct3D 10 and 11 and should divide the display's refresh rate: 60 or 40 at 120 Hz, 85 at 170 Hz. For Steam it applies to the games Steam starts." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Giới hạn fps áp cho Direct3D 10 và 11, và nên là ước số của tần số quét màn hình: 60 hoặc 40 ở 120 Hz, 85 ở 170 Hz. Với Steam, giới hạn áp cho các game Steam mở."
-          }
-        }
-      }
-    },
     "The installer finished but added no program to the Start menu. Open its folder in Environments to pick the program. If it said it does not support this version of Windows, it is made for x64 Windows only: look for the program's ARM64 (Windows on Arm) download, which also runs faster here." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trình cài đặt đã chạy xong nhưng không thêm chương trình nào vào Start menu. Mở thư mục của nó trong Môi trường để chọn chương trình. Nếu nó báo không hỗ trợ phiên bản Windows này, đó là bản chỉ dành cho Windows x64: hãy tải bản ARM64 (Windows on Arm) của chương trình, bản này còn chạy nhanh hơn ở đây."
+          }
+        }
+      }
+    },
+    "The log of its last run is empty." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log của lần chạy gần nhất trống."
           }
         }
       }
@@ -2101,6 +2479,16 @@
         }
       }
     },
+    "vkd3d-proton" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vkd3d-proton"
+          }
+        }
+      }
+    },
     "Website" : {
       "localizations" : {
         "vi" : {
@@ -2171,22 +2559,22 @@
         }
       }
     },
-    "wined3d (most compatible, slower)" : {
+    "wined3d, slower" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "wined3d (tương thích nhất, chậm hơn)"
+            "value" : "wined3d, chậm hơn"
           }
         }
       }
     },
-    "⌘ works as Ctrl (⌘C, ⌘V, ⌘S)" : {
+    "You can also open one from Finder, or choose File › Open Windows Program…" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "⌘ làm phím Ctrl (⌘C, ⌘V, ⌘S)"
+            "value" : "Bạn cũng có thể mở từ Finder, hoặc chọn Tệp › Mở chương trình Windows…"
           }
         }
       }

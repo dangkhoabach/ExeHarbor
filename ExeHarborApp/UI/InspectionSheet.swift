@@ -20,24 +20,24 @@ struct InspectionSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: facts.name).font(.title2.bold())
                     Text(verbatim: [facts.company, facts.version].compactMap { $0 }.joined(separator: " · "))
-                        .foregroundStyle(.secondary)
-                    Text(verbatim: inspection.url.lastPathComponent).font(.caption).foregroundStyle(.tertiary)
+                        .foregroundStyle(Palette.mutedText)
+                    Text(verbatim: inspection.url.lastPathComponent).font(.caption).foregroundStyle(Palette.mutedText)
                 }
             }
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
                 GridRow {
-                    Text("Kind").foregroundStyle(.secondary)
+                    Text("Kind").foregroundStyle(Palette.mutedText)
                     Text(facts.installer != nil ? "Installer" : (facts.isGUI ? "Program" : "Console program"))
                 }
                 if let machine = facts.machine {
                     GridRow {
-                        Text("Built for").foregroundStyle(.secondary)
+                        Text("Built for").foregroundStyle(Palette.mutedText)
                         Text(verbatim: Library.describe(machine))
                     }
                 }
                 if !facts.graphics.isEmpty {
                     GridRow {
-                        Text("Graphics").foregroundStyle(.secondary)
+                        Text("Graphics").foregroundStyle(Palette.mutedText)
                         Text(verbatim: GraphicsNames.list(facts.graphics))
                     }
                 }
@@ -45,7 +45,7 @@ struct InspectionSheet: View {
             Text(facts.installer != nil
                  ? "ExeHarbor installs it into an environment of its own and adds what it installs to your programs."
                  : "ExeHarbor adds it to your programs and runs it in the Default environment.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.mutedText)
                 .fixedSize(horizontal: false, vertical: true)
             if !facts.risks.isEmpty || !inspection.rules.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
@@ -55,16 +55,17 @@ struct InspectionSheet: View {
                             Text(verbatim: rule.note)
                         } icon: {
                             Image(systemName: rule.verdict == .broken ? "xmark.octagon.fill" : "info.circle")
-                                .foregroundStyle(rule.verdict == .broken ? .red : .blue)
+                                .foregroundStyle(rule.verdict == .broken ? Palette.danger : Palette.accentText)
                         }
                     }
                 }
                 .padding(12)
-                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .card(radius: 12)
             }
             Text("It runs with your user's rights on this Mac. Run only programs you trust.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.mutedText)
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { Library.shared.inspection = nil; dismiss() }
@@ -74,11 +75,12 @@ struct InspectionSheet: View {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
+                .primaryButton()
             }
         }
         .padding(22)
         .frame(width: 520)
+        .background(Palette.sidebar)   // a step off the page behind it, whose colour would hide its edge
     }
 }
 
@@ -90,7 +92,7 @@ struct RiskRow: View {
             text.fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: severe ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
-                .foregroundStyle(severe ? .red : .orange)
+                .foregroundStyle(severe ? Palette.danger : Palette.warning)
         }
     }
 

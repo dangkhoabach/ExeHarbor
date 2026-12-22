@@ -32,6 +32,20 @@ enum WindowWatcher {
         return nil
     }
 
+    /// The processes with a window a person could use, those on screen now and all others apart.
+    static func windowOwners() -> (onScreen: Set<pid_t>, elsewhere: Set<pid_t>) {
+        func owners(_ windows: [[String: Any]]) -> Set<pid_t> {
+            Set(windows.compactMap { window in
+                guard let bounds = window[kCGWindowBounds as String] as? [String: Double],
+                      (bounds["Width"] ?? 0) >= 100 && (bounds["Height"] ?? 0) >= 60 else { return nil }
+                return window[kCGWindowOwnerPID as String] as? pid_t
+            })
+        }
+        let all = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let onScreen = owners(windows())
+        return (onScreen, owners(all).subtracting(onScreen))
+    }
+
     private static func isAlive(_ pid: pid_t) -> Bool {
         kill(pid, 0) == 0
     }

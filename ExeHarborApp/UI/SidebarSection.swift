@@ -22,7 +22,7 @@ enum SidebarSection: Hashable {
     var systemImage: String {
         switch self {
         case .programs: "square.grid.2x2"
-        case .running: "play.circle"
+        case .running: "play"
         case .environments: "shippingbox"
         case .performance: "gauge.with.dots.needle.67percent"
         case .extensions: "puzzlepiece.extension"

@@ -8,10 +8,10 @@ struct ExtensionsView: View {
             ForEach(AppExtension.allCases) { ExtensionSection(item: $0) }
             Section {
                 Text("Extensions come with ExeHarbor and its updates, and stay off until you add them.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Palette.mutedText)
             }
         }
-        .formStyle(.grouped)
+        .pageForm()
         .navigationTitle(Text(verbatim: String(localized: "Extensions", bundle: AppLocale.bundle)))
     }
 }
@@ -30,13 +30,13 @@ private struct ExtensionSection: View {
             HStack(alignment: .top, spacing: 14) {
                 Image(systemName: item.systemImage)
                     .font(.system(size: 26))
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(Palette.accentText)
                     .frame(width: 40)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(item.title).font(.headline)
                     Text(item.summary)
-                    Text(item.details).font(.caption).foregroundStyle(.secondary)
+                    Text(item.details).font(.caption).foregroundStyle(Palette.mutedText)
                 }
                 Spacer()
                 Button(added ? "Remove" : "Add") {
@@ -61,26 +61,31 @@ private struct OverlaySettings: View {
 
     var body: some View {
         Section {
-            Picker("Position", selection: $position) {
-                Text("Top left").tag(OverlayPosition.topLeft.rawValue)
-                Text("Top right").tag(OverlayPosition.topRight.rawValue)
-                Text("Bottom left").tag(OverlayPosition.bottomLeft.rawValue)
-                Text("Bottom right").tag(OverlayPosition.bottomRight.rawValue)
+            LabeledContent("Position") {
+                Picker("Position", selection: $position) {
+                    Text("Top left").tag(OverlayPosition.topLeft.rawValue)
+                    Text("Top right").tag(OverlayPosition.topRight.rawValue)
+                    Text("Bottom left").tag(OverlayPosition.bottomLeft.rawValue)
+                    Text("Bottom right").tag(OverlayPosition.bottomRight.rawValue)
+                }
+                .rowMenu()
             }
-            Picker("Panel", selection: $isRow) {
-                Text("One row").tag(true)
-                Text("A column").tag(false)
+            LabeledContent("Panel") {
+                Picker("Panel", selection: $isRow) {
+                    Text("One row").tag(true)
+                    Text("A column").tag(false)
+                }
+                .pickerStyle(.segmented).tint(Palette.segment).labelsHidden().fixedSize()
             }
-            .pickerStyle(.segmented)
             LabeledContent("Opacity") {
                 HStack {
-                    Slider(value: $opacity, in: 0.2...1)
-                    Text(opacity, format: .percent.precision(.fractionLength(0))).monospacedDigit().frame(width: 44, alignment: .trailing)
+                    Slider(value: $opacity, in: 0.2...1).tint(Palette.accent).frame(width: 260)
+                    Text(opacity, format: .percent.precision(.fractionLength(0))).monospacedDigit().foregroundStyle(Palette.mutedText).frame(width: 44, alignment: .trailing)
                 }
             }
             OverlayPreview(position: OverlayPosition(rawValue: position) ?? .topLeft, isRow: isRow, opacity: opacity)
             Text("The preview has this Mac's numbers and the screen's refresh rate. In a game the frame rate is the game's own, read while it runs; a game gets the overlay the next time it starts (for Steam games, quit Steam and start it again).")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Palette.mutedText)
         } header: {
             Text("Look")
         }
@@ -93,13 +98,19 @@ private struct OverlayPreview: View {
     let isRow: Bool
     let opacity: Double
     @State private var model = OverlayModel()
+    @State private var scale: CGFloat = 1
 
     var body: some View {
         LinearGradient(colors: [Color(red: 0.42, green: 0.62, blue: 0.82), Color(red: 0.85, green: 0.72, blue: 0.55),
                                 Color(red: 0.25, green: 0.32, blue: 0.22)],
                        startPoint: .top, endPoint: .bottom)
             .aspectRatio(16 / 9, contentMode: .fit)
-            .overlay(alignment: position.alignment) { OverlayView(model: model).padding(12) }
+            .frame(maxWidth: 640)
+            // Smaller in a small window, as the scene is: whole numbers at any width.
+            .onGeometryChange(for: CGFloat.self) { $0.size.width / 640 } action: { scale = $0 }
+            .overlay(alignment: position.alignment) {
+                OverlayView(model: model).fixedSize().padding(12).scaleEffect(scale, anchor: position.anchor)
+            }
             .clipShape(.rect(cornerRadius: 10))
             .accessibilityHidden(true)
             .onChange(of: isRow, initial: true) { model.isRow = isRow }

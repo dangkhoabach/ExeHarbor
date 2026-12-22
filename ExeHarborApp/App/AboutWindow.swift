@@ -73,7 +73,7 @@ struct AboutView: View {
                 .font(.title2.bold())
                 .padding(.top, 10)
             Text(AboutWindow.summary)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.mutedText)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 4)
@@ -90,6 +90,7 @@ struct AboutView: View {
                 Link("Website", destination: AboutWindow.website)
                 Link(destination: AboutWindow.source) { Text(verbatim: "GitHub") }
             }
+            .foregroundStyle(Palette.accentText)
             .padding(.top, 14)
         }
         .font(.callout)
@@ -98,5 +99,6 @@ struct AboutView: View {
         .padding(.top, 24)
         .padding(.bottom, 22)
         .frame(width: 320)
+        .background(Palette.background)
     }
 }

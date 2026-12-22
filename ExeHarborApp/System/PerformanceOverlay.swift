@@ -17,6 +17,8 @@ enum OverlayPosition: String, CaseIterable {
         case .bottomRight: .bottomTrailing
         }
     }
+
+    var anchor: UnitPoint { UnitPoint(x: isLeft ? 0 : 1, y: isTop ? 0 : 1) }
 }
 
 /// The Performance Overlay extension: one panel in a corner of the game in
@@ -39,17 +41,13 @@ final class PerformanceOverlay {
     private static let withoutHUD: Set<String> = ["steamwebhelper.exe", "socialclubhelper.exe"]
     private static let margin: CGFloat = 12
     private static let titleBar: CGFloat = 28
-    /// A log is cut back to nothing past this: the frame times add about 1.5 KB a second.
-    private static let logLimit: UInt64 = 16 << 20
 
     private let model = OverlayModel()
     private var sensors: SystemSensors?
     private var observer: NSObjectProtocol?
     private var timer: Timer?
     private var gamePID: pid_t?
-    private var log: URL?
-    private var logOffset: UInt64 = 0
-    private var lastFrameLine = Date.distantPast
+    private var frameRate: FrameRateReader?
     private lazy var panel = makePanel()
 
     func setRunning(_ on: Bool) {
@@ -74,8 +72,7 @@ final class PerformanceOverlay {
               let program = overlayProgram(for: image) else { return stop() }
         guard gamePID != app.processIdentifier else { return }
         gamePID = app.processIdentifier
-        log = Library.shared.logFile(of: program)
-        logOffset = log.flatMap { try? FileManager.default.attributesOfItem(atPath: $0.path)[.size] as? UInt64 } ?? 0
+        frameRate = FrameRateReader(log: Library.shared.logFile(of: program), pid: app.processIdentifier)
         model.fps = nil
         _ = sensors?.sample()   // the processor's share is counted from here
         timer?.invalidate()
@@ -95,7 +92,8 @@ final class PerformanceOverlay {
         guard let gamePID, let sensors, let found = Self.largestWindow(of: gamePID) else { return panel.orderOut(nil) }
         let (window, layer) = found
         model.sample = sensors.sample()
-        readFrameRate(of: gamePID)
+        frameRate?.read()
+        model.fps = frameRate?.fps
         model.isRow = AppSettings.overlayIsRow
         model.opacity = AppSettings.overlayOpacity
         guard let content = panel.contentView else { return }
@@ -108,30 +106,6 @@ final class PerformanceOverlay {
                                   titleBar: fillsScreen ? 0 : Self.titleBar, mainHeight: NSScreen.screens.first?.frame.height ?? 0),
                        display: true)
         panel.orderFrontRegardless()
-    }
-
-    /// The new whole lines of the log since the last second; none for three seconds is no frame rate.
-    private func readFrameRate(of pid: pid_t) {
-        guard let log, let handle = try? FileHandle(forUpdating: log) else { return }
-        defer { try? handle.close() }
-        let end = (try? handle.seekToEnd()) ?? 0
-        if end > Self.logLimit {
-            // Safe while the program writes: its Mac app opened the log with O_APPEND.
-            try? handle.truncate(atOffset: 0)
-            logOffset = 0
-            return
-        }
-        if end < logOffset { logOffset = 0 }   // removed or cut since
-        try? handle.seek(toOffset: max(logOffset, end > 256 << 10 ? end - (256 << 10) : 0))
-        let data = (try? handle.readToEnd()) ?? Data()
-        guard let lastNewline = data.lastIndex(of: UInt8(ascii: "\n")) else { return }
-        logOffset = end - UInt64(data.endIndex - (lastNewline + 1))
-        if let fps = FrameLog.frameRate(in: String(decoding: data[...lastNewline], as: UTF8.self), pid: pid) {
-            model.fps = fps
-            lastFrameLine = Date()
-        } else if Date().timeIntervalSince(lastFrameLine) > 3 {
-            model.fps = nil
-        }
     }
 
     /// Where the panel goes in a window whose bounds are in the top-left based space of the main

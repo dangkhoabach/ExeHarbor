@@ -449,7 +449,7 @@ final class Library {
         }
     }
 
-    static let threeD: Set<GraphicsAPI> = [.direct3D8, .direct3D9, .direct3D10, .direct3D11, .direct3D12, .vulkan, .openGL]
+    nonisolated static let threeD: Set<GraphicsAPI> = [.direct3D8, .direct3D9, .direct3D10, .direct3D11, .direct3D12, .vulkan, .openGL]
 
     /// The installer as a small Mac app like a program's shortcut, opened
     /// through Launch Services so the Dock shows "<name> Setup" with the
@@ -890,6 +890,34 @@ final class Library {
 
     func quit(_ item: Running) {
         NSRunningApplication(processIdentifier: item.id)?.terminate()
+    }
+
+    /// Brings a running program's window forward. The window may belong to another process of the
+    /// program (Steam's is its web helper's): the engine's processes from its folder count too.
+    func show(_ item: Running) {
+        let owners = WindowWatcher.windowOwners()
+        var candidates = [item.id]
+        if let program = programs.first(where: { $0.id == item.programID }) {
+            let folder = Mach9Adapter.windowsPath(program.executable.deletingLastPathComponent(), prefix: prefix(of: program.environmentID))
+            candidates += NSWorkspace.shared.runningApplications.filter { app in
+                app.processIdentifier != item.id && PerformanceOverlay.isEngineProcess(app)
+                    && ProcessArguments.of(app.processIdentifier)?.first?.lowercased().hasPrefix(folder.lowercased() + "\\") == true
+            }.map(\.processIdentifier)
+        }
+        let pid = candidates.first(where: owners.onScreen.contains) ?? candidates.first(where: owners.elsewhere.contains) ?? item.id
+        guard let app = NSRunningApplication(processIdentifier: pid) else { return }
+        app.unhide()
+        // Only the app in front can pass that on, and the menu bar panel is clicked while another one is.
+        if !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
+        DispatchQueue.main.async {
+            NSApp.yieldActivation(to: app)
+            app.activate(from: .current, options: .activateAllWindows)
+        }
+    }
+
+    /// Seconds from the start of this run to its first window, once it showed one.
+    func secondsToWindow(of item: Running) -> Double? {
+        item.launchID.flatMap { try? database?.launch($0) }?.firstWindowMs.map { Double($0) / 1000 }
     }
 
     /// Without the Performance Overlay's frame times, a line a second.

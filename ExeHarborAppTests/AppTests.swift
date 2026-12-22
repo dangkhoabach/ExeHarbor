@@ -48,7 +48,7 @@ struct AppTests {
 
     @Test func everyStringHasAVietnameseTranslation() throws {
         let catalog = try #require(Bundle.main.path(forResource: "vi", ofType: "lproj").flatMap(Bundle.init(path:)))
-        for key in ["Programs", "Run", "Download the Engine", "Environments", "Open Windows Program…"] {
+        for key in ["In the harbor", "Something wrong?", "Programs", "Run", "Download the Engine", "Environments", "Open Windows Program…"] {
             #expect(catalog.localizedString(forKey: key, value: "MISSING", table: nil) != "MISSING", "\(key)")
         }
     }
@@ -71,5 +71,56 @@ struct AppTests {
         let bottomLeft = PerformanceOverlay.frame(of: size, at: .bottomLeft, in: window, titleBar: 0, mainHeight: 1200)
         #expect(bottomLeft == NSRect(x: 112, y: 1200 - (650 - 12), width: 400, height: 30))
     }
-}
 
+    private func program(_ name: String, graphics: String = "", ran: TimeInterval? = nil, added: TimeInterval = 0, steam: Int? = nil) -> ProgramRecord {
+        let start = Date(timeIntervalSince1970: 1_790_000_000)
+        return ProgramRecord(environmentID: UUID(), name: name, executablePath: "/x/\(name).exe", version: "1.2", architecture: "x64", graphics: graphics,
+                             addedAt: start.addingTimeInterval(added), lastLaunchedAt: ran.map(start.addingTimeInterval), steamAppID: steam)
+    }
+
+    @Test func programsSortByLastUseNameAndKind() {
+        let all = [program("beta", ran: 10), program("Alpha", graphics: "direct3D11", ran: 30), program("gamma", added: 20), program("Delta", ran: 5, steam: 7)]
+        #expect(ProgramOrder.recent.groups(all).map { $0.programs.map(\.name) } == [["Alpha", "gamma", "beta", "Delta"]])
+        #expect(ProgramOrder.name.groups(all).map { $0.programs.map(\.name) } == [["Alpha", "beta", "Delta", "gamma"]])
+        #expect(ProgramOrder.kind.groups(all).map { $0.programs.map(\.name) } == [["Alpha", "Delta"], ["beta", "gamma"]])
+        // No empty group.
+        #expect(ProgramOrder.kind.groups([all[0]]).count == 1)
+    }
+
+    @Test func aCardNamesTheGraphicsOnlyWhenTheFileNamesOne() {
+        let en = Locale(identifier: "en"), now = Date(timeIntervalSince1970: 1_790_000_000)
+        #expect(program("a", graphics: "direct3D11", ran: 0).summary(at: now, locale: en) == "Direct3D 11 · today")
+        #expect(program("a", graphics: "direct3D11,direct3D12", ran: 0).summary(at: now, locale: en) == "1.2 · x64 · today")
+        #expect(program("a").summary(at: now, locale: en) == "1.2 · x64")
+    }
+
+    @Test func lastRunCountsCalendarDays() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+        let now = Date(timeIntervalSince1970: 1_790_035_200)   // 00:00 of a day
+        func text(_ hoursAgo: Double, _ locale: String = "en") -> String {
+            LastRun.text(now.addingTimeInterval(-hoursAgo * 3600 + 7200), now: now.addingTimeInterval(7200), locale: Locale(identifier: locale), calendar: calendar)
+        }
+        #expect(text(1) == "today")
+        #expect(text(3) == "yesterday")   // three hours before 02:00
+        #expect(text(3, "vi") == "hôm qua")
+        #expect(text(24 * 3) == "3 days ago")
+        #expect(text(24 * 8) == "last week")
+        #expect(text(24 * 33) == "last month")
+        #expect(text(24 * 400) == "last year")
+    }
+
+    @Test func runningTimeIsInWholeMinutes() {
+        let start = Date(timeIntervalSince1970: 0)
+        #expect(RunningTime.duration(since: start, now: start.addingTimeInterval(59)) == .seconds(0))
+        #expect(RunningTime.duration(since: start, now: start.addingTimeInterval(72 * 60 + 30)) == .seconds(72 * 60))
+        #expect(RunningTime.duration(since: start, now: start.addingTimeInterval(-5)) == .seconds(0))
+    }
+
+    @Test func waterMovesOnlyInFrontAndWithMotionAllowed() {
+        #expect(WaterView.moves(isKey: true, isVisible: true, reduceMotion: false))
+        #expect(!WaterView.moves(isKey: false, isVisible: true, reduceMotion: false))
+        #expect(!WaterView.moves(isKey: true, isVisible: false, reduceMotion: false))
+        #expect(!WaterView.moves(isKey: true, isVisible: true, reduceMotion: true))
+    }
+}

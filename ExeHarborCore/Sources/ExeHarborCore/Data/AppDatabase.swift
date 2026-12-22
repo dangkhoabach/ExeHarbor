@@ -247,6 +247,18 @@ public final class AppDatabase: Sendable {
         }
     }
 
+    public func launchCount(of programID: UUID) throws -> Int {
+        try writer.read { try LaunchRecord.filter(Column("programID") == programID).fetchCount($0) }
+    }
+
+    /// The latest starts that showed a window, oldest first: how long the program takes to open.
+    public func timedLaunches(of programID: UUID, limit: Int = 8) throws -> [LaunchRecord] {
+        try writer.read {
+            try LaunchRecord.filter(Column("programID") == programID && Column("firstWindowMs") != nil)
+                .order(Column("startedAt").desc).limit(limit).fetchAll($0).reversed()
+        }
+    }
+
     // MARK: - Benchmarks
 
     public func insert(_ result: BenchResultRecord) throws {

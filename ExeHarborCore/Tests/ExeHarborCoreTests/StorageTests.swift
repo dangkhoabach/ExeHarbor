@@ -122,6 +122,22 @@ struct StorageTests {
         #expect(other.endedAt == nil && other.firstWindowMs == nil)
     }
 
+    @Test func timedLaunchesAreTheLatestWithAWindowOldestFirst() throws {
+        let db = try AppDatabase()
+        let env = EnvironmentRecord(name: "Default", engine: "mach9-0.8.0", isDefault: true)
+        try db.save(env)
+        let program = ProgramRecord(environmentID: env.id, name: "Tool", executablePath: "/x/tool.exe")
+        try db.save(program)
+        let day = Date(timeIntervalSince1970: 1_790_000_000)
+        for n in 1...10 {
+            let id = try #require(try db.insert(LaunchRecord(programID: program.id, startedAt: day.addingTimeInterval(Double(n) * 3600))).id)
+            if n != 9 { try db.setFirstWindow(ofLaunch: id, ms: n * 100) }   // the ninth never showed a window
+        }
+        #expect(try db.launchCount(of: program.id) == 10)
+        #expect(try db.timedLaunches(of: program.id, limit: 3).map(\.firstWindowMs) == [700, 800, 1000])
+        #expect(try db.timedLaunches(of: UUID()).isEmpty)
+    }
+
     @Test func databaseRoundTripAndCascade() throws {
         let db = try AppDatabase()
         let env = EnvironmentRecord(name: "Default", engine: "mach9-0.4.0", isDefault: true)

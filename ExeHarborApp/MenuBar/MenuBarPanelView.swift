@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The menu bar panel: what runs now, the programs used last, and the app's actions.
 struct MenuBarPanelView: View {
-    static let width: CGFloat = 340
+    static let width: CGFloat = 360
 
     @AppStorage("languagePreference") private var languageRaw = AppLocale.systemDefault.rawValue
 
@@ -15,57 +15,40 @@ struct MenuBarPanelView: View {
                 StatusBarController.shared.fitPanel(height: height)
             }
             .frame(maxHeight: .infinity, alignment: .top)
+            .background(Palette.sidebar)
     }
 }
 
 private struct MenuBarPanelContent: View {
     private var library = Library.shared
 
+    /// The programs used last that are not in the harbor above.
     private var recent: [ProgramRecord] {
-        library.programs.filter { $0.lastLaunchedAt != nil }.sorted { ($0.lastLaunchedAt ?? .distantPast) > ($1.lastLaunchedAt ?? .distantPast) }
-            .prefix(5).map { $0 }
+        library.programs.filter { $0.lastLaunchedAt != nil && !library.isRunning(program: $0) }
+            .sorted { $0.lastUsedAt > $1.lastUsedAt }.prefix(4).map { $0 }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: "ExeHarbor").font(.headline).padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 6)
-            Divider()
-            VStack(alignment: .leading, spacing: 4) {
-                header("Running")
-                if library.running.isEmpty {
-                    Text("Nothing is running.").foregroundStyle(.secondary).padding(.horizontal, 14).padding(.bottom, 4)
-                }
-                ForEach(library.running) { item in
-                    HStack {
-                        Text(verbatim: item.name).lineLimit(1)
-                        Spacer()
-                        Button("Quit") { library.quit(item) }.controlSize(.small)
-                    }
-                    .padding(.horizontal, 14)
-                }
-                header("Recent")
-                if recent.isEmpty {
-                    Text("Programs you run show up here.").foregroundStyle(.secondary).padding(.horizontal, 14)
-                }
-                ForEach(recent) { program in
-                    Button {
-                        StatusBarController.shared.closePanel()
-                        library.launch(program)
-                    } label: {
-                        HStack(spacing: 8) {
-                            ProgramIcon(png: program.iconPNG, size: 20).decorative()
-                            Text(verbatim: program.name).lineLimit(1)
-                            Spacer()
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 2)
-                }
+            HStack {
+                Text(verbatim: "ExeHarbor").font(.system(size: 16, weight: .bold)).foregroundStyle(Palette.text)
+                Spacer()
+                if !library.running.isEmpty { Tag(Text("\(library.running.count) running"), isAccent: true) }
             }
-            .padding(.bottom, 8)
-            Divider()
+            .padding(.horizontal, 18).padding(.top, 15).padding(.bottom, 12)
+            harbor.padding(.horizontal, 15)
+            Text("Open again").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Palette.mutedText)
+                .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 8)
+                .accessibilityAddTraits(.isHeader)
+            if recent.isEmpty {
+                Text("Programs you run show up here.").foregroundStyle(Palette.mutedText).padding(.horizontal, 18)
+            } else {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), alignment: .leading) {
+                    ForEach(recent) { again($0) }
+                }
+                .padding(.horizontal, 12)
+            }
+            Rectangle().fill(Palette.cardLine).frame(height: 1).padding(.top, 14)
             HStack(spacing: 2) {
                 footerButton("Show ExeHarbor", systemImage: "macwindow") { WindowPresenter.showMainWindow() }
                 footerButton("Open Windows Program…", systemImage: "plus") { WindowPresenter.showMainWindow(); OpenPanel.choose() }
@@ -74,14 +57,69 @@ private struct MenuBarPanelContent: View {
                 Spacer()
                 footerButton("Quit ExeHarbor", systemImage: "power") { NSApp.terminate(nil) }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
         }
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func header(_ title: LocalizedStringKey) -> some View {
-        Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.horizontal, 14).padding(.top, 8)
+    private var harbor: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if library.running.isEmpty {
+                Text("Nothing is running.").foregroundStyle(Palette.mutedText).padding(.horizontal, 12).padding(.top, 14)
+            }
+            VStack(spacing: 14) {
+                ForEach(library.running) { item in
+                    HStack(spacing: 12) {
+                        ProgramIcon(png: library.programs.first { $0.id == item.programID }?.iconPNG, size: 42).decorative()
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(verbatim: item.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.text)
+                            TimelineView(.everyMinute) { _ in
+                                subtitle(of: item).font(.system(size: 12.5)).monospacedDigit().foregroundStyle(Palette.mutedText)
+                            }
+                        }
+                        .lineLimit(1)
+                        Spacer(minLength: 0)
+                        Button("Quit") { library.quit(item) }.secondaryButton()
+                            .accessibilityLabel(Text("Quit \(item.name)"))
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        StatusBarController.shared.closePanel()
+                        library.show(item)
+                    }
+                    .accessibilityAction(named: Text("Show")) { library.show(item) }
+                }
+            }
+            .padding(.horizontal, 12).padding(.top, library.running.isEmpty ? 0 : 11)
+            Water().frame(height: Water.height)
+        }
+        .card(radius: 14)
+        .followsFrameRates()
+    }
+
+    private func subtitle(of item: Library.Running) -> Text {
+        if let id = item.programID, library.starting.contains(id) { return Text("Starting…") }
+        let duration = RunningTime.duration(since: item.startedAt)
+        let time = duration == .zero ? Text("Started just now") : Text(duration, format: RunningTime.format)
+        guard let fps = FrameRates.shared.byProcess[item.id] else { return time }
+        return Text("\(Text(verbatim: "\(Int(fps.rounded())) fps")) · \(time)")
+    }
+
+    private func again(_ program: ProgramRecord) -> some View {
+        Button {
+            StatusBarController.shared.closePanel()
+            library.launch(program)
+        } label: {
+            VStack(spacing: 6) {
+                ProgramIcon(png: program.iconPNG, size: 50).decorative()
+                Text(verbatim: program.name).font(.system(size: 12)).foregroundStyle(Palette.text).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(Text(verbatim: program.name))
     }
 
     private func footerButton(_ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void) -> some View {
@@ -89,7 +127,7 @@ private struct MenuBarPanelContent: View {
             Image(systemName: systemImage).font(.system(size: 13)).frame(width: 28, height: 24).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Palette.secondaryText)
         .help(title)
         .accessibilityLabel(title)
     }
