@@ -125,6 +125,18 @@ struct AppTests {
         #expect(ProgramAction.run.title == "Run" && ProgramAction.show.title == "Show")
     }
 
+    @Test func openingTheFileOfARunningProgramShowsIt() {
+        let tool = program("Tool"), other = program("Other")
+        func copy(_ pid: pid_t, _ program: ProgramRecord) -> Library.Running {
+            .init(id: pid, programID: program.id, name: program.name, environmentID: program.environmentID, startedAt: Date(timeIntervalSince1970: 0), launchID: nil)
+        }
+        let running = [copy(7, tool), copy(8, other), copy(9, tool)]
+        #expect(Library.opening("/x/Tool.exe", programs: [tool, other], running: []) == .run(tool))
+        #expect(Library.opening("/x/Tool.exe", programs: [tool, other], running: [running[1]]) == .run(tool))
+        #expect(Library.opening("/x/Tool.exe", programs: [tool, other], running: running) == .show(running[2]))   // the copy started last
+        #expect(Library.opening("/x/New.exe", programs: [tool, other], running: running) == .inspect)
+    }
+
     @Test func aSecondCopyIsOfferedForProgramsThatCanRunTwice() {
         #expect(program("Tool").opensMoreThanOnce)
         #expect(!program("Game", steam: 7).opensMoreThanOnce)

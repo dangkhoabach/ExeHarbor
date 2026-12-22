@@ -270,12 +270,14 @@ final class Library {
     // MARK: - Opening files
 
     /// A file from Finder, the Dock icon, a drop or Open…: a program already
-    /// in the library runs at once, anything else gets the card first.
+    /// in the library runs at once, or shows its window when it runs; anything
+    /// else gets the card first.
     func open(_ url: URL) {
         let target = resolveShortcut(url) ?? url
-        if let known = programs.first(where: { $0.executablePath == target.path }) {
-            launch(known)
-            return
+        switch Self.opening(target.path, programs: programs, running: running) {
+        case .show(let item): return show(item)
+        case .run(let program): return launch(program)
+        case .inspect: break
         }
         guard engineState == .ready else {
             queuedFiles.append(target)

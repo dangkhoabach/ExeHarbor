@@ -38,4 +38,12 @@ extension Library {
     func runOrShow(_ program: ProgramRecord) {
         if let item = running.last(where: { $0.programID == program.id }) { show(item) } else { launch(program) }
     }
+
+    enum Opening: Equatable { case show(Running), run(ProgramRecord), inspect }
+
+    /// What opening a file does, by its path on this Mac.
+    nonisolated static func opening(_ path: String, programs: [ProgramRecord], running: [Running]) -> Opening {
+        guard let program = programs.first(where: { $0.executablePath == path }) else { return .inspect }
+        return running.last { $0.programID == program.id }.map(Opening.show) ?? .run(program)
+    }
 }
