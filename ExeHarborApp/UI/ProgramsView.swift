@@ -9,7 +9,7 @@ struct ProgramsView: View {
     private var library = Library.shared
     @AppStorage(ProgramOrder.key) private var order = ProgramOrder.recent
     @State private var selected: ProgramRecord.ID?
-    @State private var path: [ProgramRecord.ID] = []
+    @Bindable private var navigation = AppNavigationState.shared
     @State private var isTargeted = false
     @State private var search = ""
     @State private var removing: ProgramRecord?
@@ -21,7 +21,7 @@ struct ProgramsView: View {
     }
 
     var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack(path: $navigation.programPath) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     HarborView()
@@ -96,20 +96,20 @@ struct ProgramsView: View {
     }
 
     private func card(_ program: ProgramRecord) -> some View {
-        ProgramCard(program: program, isSelected: selected == program.id) { path.append(program.id) }
+        ProgramCard(program: program, isSelected: selected == program.id) { navigation.programPath.append(program.id) }
             .onTapGesture(count: 2) { library.runOrShow(program) }
             .simultaneousGesture(TapGesture().onEnded {
                 selected = program.id
                 gridFocused = true
             })
             .contextMenu {
-                ProgramMenu(program: program, removing: $removing) { path.append(program.id) }
+                ProgramMenu(program: program, removing: $removing) { navigation.programPath.append(program.id) }
             }
     }
 
     private func openSelected() -> KeyPress.Result {
         guard let selected, shown.contains(where: { $0.id == selected }) else { return .ignored }
-        path.append(selected)
+        navigation.programPath.append(selected)
         return .handled
     }
 }

@@ -117,6 +117,16 @@ struct AppTests {
         #expect(RunningTime.duration(since: start, now: start.addingTimeInterval(-5)) == .seconds(0))
     }
 
+    @Test func choosingAPageInTheSidebarLeavesTheProgramsPage() {
+        let navigation = AppNavigationState.shared
+        defer { navigation.sidebarSelection = nil }
+        for section in [SidebarSection.performance, .programs, .programs] {
+            navigation.programPath = [UUID()]
+            navigation.sidebarSelection = section
+            #expect(navigation.programPath.isEmpty)
+        }
+    }
+
     @Test func theMainButtonShowsAProgramThatRuns() {
         #expect(ProgramAction(isRunning: false, isStarting: false) == .run)
         #expect(ProgramAction(isRunning: false, isStarting: true) == .run)
