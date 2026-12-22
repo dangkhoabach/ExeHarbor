@@ -1481,6 +1481,16 @@
         }
       }
     },
+    "Open Another Copy" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở thêm một bản"
+          }
+        }
+      }
+    },
     "Open Drive C:" : {
       "localizations" : {
         "vi" : {

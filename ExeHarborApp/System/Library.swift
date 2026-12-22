@@ -904,6 +904,10 @@ final class Library {
                     && ProcessArguments.of(app.processIdentifier)?.first?.lowercased().hasPrefix(folder.lowercased() + "\\") == true
             }.map(\.processIdentifier)
         }
+        // Steam closed to its icon has no window to bring forward; asked by its address, the running one opens it.
+        if let steam = programs.first(where: { $0.id == item.programID && $0.isSteamClient }), !candidates.contains(where: owners.onScreen.contains) {
+            return launch(steam, address: SteamLibrary.windowAddress)
+        }
         let pid = candidates.first(where: owners.onScreen.contains) ?? candidates.first(where: owners.elsewhere.contains) ?? item.id
         guard let app = NSRunningApplication(processIdentifier: pid) else { return }
         app.unhide()

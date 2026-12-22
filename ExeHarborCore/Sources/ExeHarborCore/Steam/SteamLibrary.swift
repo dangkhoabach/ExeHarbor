@@ -12,6 +12,8 @@ public enum SteamLibrary {
         public var folder: URL
     }
 
+    /// What opens Steam's own window, also when it runs without one.
+    public static let windowAddress = "steam://open/main"
     /// What Steam opens to start a game, also when it already runs.
     public static func runAddress(_ appID: Int) -> String { "steam://rungameid/\(appID)" }
 

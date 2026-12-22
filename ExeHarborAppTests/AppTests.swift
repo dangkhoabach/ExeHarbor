@@ -48,7 +48,7 @@ struct AppTests {
 
     @Test func everyStringHasAVietnameseTranslation() throws {
         let catalog = try #require(Bundle.main.path(forResource: "vi", ofType: "lproj").flatMap(Bundle.init(path:)))
-        for key in ["In the harbor", "Something wrong?", "Programs", "Run", "Download the Engine", "Environments", "Open Windows Program…"] {
+        for key in ["Open Another Copy", "Show", "In the harbor", "Something wrong?", "Programs", "Run", "Download the Engine", "Environments", "Open Windows Program…"] {
             #expect(catalog.localizedString(forKey: key, value: "MISSING", table: nil) != "MISSING", "\(key)")
         }
     }
@@ -115,6 +115,20 @@ struct AppTests {
         #expect(RunningTime.duration(since: start, now: start.addingTimeInterval(59)) == .seconds(0))
         #expect(RunningTime.duration(since: start, now: start.addingTimeInterval(72 * 60 + 30)) == .seconds(72 * 60))
         #expect(RunningTime.duration(since: start, now: start.addingTimeInterval(-5)) == .seconds(0))
+    }
+
+    @Test func theMainButtonShowsAProgramThatRuns() {
+        #expect(ProgramAction(isRunning: false, isStarting: false) == .run)
+        #expect(ProgramAction(isRunning: false, isStarting: true) == .run)
+        #expect(ProgramAction(isRunning: true, isStarting: true) == .run)   // no window yet
+        #expect(ProgramAction(isRunning: true, isStarting: false) == .show)
+        #expect(ProgramAction.run.title == "Run" && ProgramAction.show.title == "Show")
+    }
+
+    @Test func aSecondCopyIsOfferedForProgramsThatCanRunTwice() {
+        #expect(program("Tool").opensMoreThanOnce)
+        #expect(!program("Game", steam: 7).opensMoreThanOnce)
+        #expect(!ProgramRecord(environmentID: UUID(), name: "Steam", executablePath: "/x/Steam/steam.exe", company: "Valve Corporation").opensMoreThanOnce)
     }
 
     @Test func waterMovesOnlyInFrontAndWithMotionAllowed() {

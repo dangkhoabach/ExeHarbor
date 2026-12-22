@@ -97,7 +97,7 @@ struct ProgramsView: View {
 
     private func card(_ program: ProgramRecord) -> some View {
         ProgramCard(program: program, isSelected: selected == program.id) { path.append(program.id) }
-            .onTapGesture(count: 2) { library.launch(program) }
+            .onTapGesture(count: 2) { library.runOrShow(program) }
             .simultaneousGesture(TapGesture().onEnded {
                 selected = program.id
                 gridFocused = true
@@ -162,6 +162,7 @@ private struct ProgramCard: View {
 
     private var isStarting: Bool { library.starting.contains(program.id) }
     private var isRunning: Bool { library.isRunning(program: program) }
+    private var action: ProgramAction { library.action(for: program) }
 
     var body: some View {
         HStack(spacing: 13) {
@@ -181,12 +182,12 @@ private struct ProgramCard: View {
                 .buttonStyle(.plain).foregroundStyle(Palette.mutedText)
                 .help(Text("Settings…"))
             }
-            Button { library.launch(program) } label: {
-                Image(systemName: "play").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.accentText).frame(width: 18, height: 22)
+            Button { library.runOrShow(program) } label: {
+                Image(systemName: action.systemImage).font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.accentText).frame(width: 18, height: 22)
             }
             .buttonStyle(.glass).buttonBorderShape(.circle)
             .disabled(isStarting)
-            .help(Text("Run"))
+            .help(Text(action.title))
         }
         .padding(12)
         .card()
@@ -198,7 +199,7 @@ private struct ProgramCard: View {
         .accessibilityLabel(Text(verbatim: program.name))
         .accessibilityValue(state)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction(named: Text("Run")) { library.launch(program) }
+        .accessibilityAction(named: Text(action.title)) { library.runOrShow(program) }
         .accessibilityAction(named: Text("Settings…"), open)
     }
 
@@ -238,6 +239,7 @@ struct ProgramTile: View {
 
     private var isStarting: Bool { library.starting.contains(program.id) }
     private var isRunning: Bool { library.isRunning(program: program) }
+    private var action: ProgramAction { library.action(for: program) }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -264,7 +266,18 @@ struct ProgramTile: View {
         .accessibilityLabel(Text(verbatim: program.name))
         .accessibilityValue(isStarting ? Text("Starting…") : isRunning ? Text("Running") : Text(verbatim: ""))
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction(named: Text("Run")) { library.launch(program) }
+        .accessibilityAction(named: Text(action.title)) { library.runOrShow(program) }
+    }
+}
+
+/// Starts a program that already runs once more; nothing while it does not run.
+struct AnotherCopyButton: View {
+    let program: ProgramRecord
+
+    var body: some View {
+        if program.opensMoreThanOnce, Library.shared.isRunning(program: program) {
+            Button("Open Another Copy") { Library.shared.launch(program) }
+        }
     }
 }
 
@@ -275,7 +288,8 @@ struct ProgramMenu: View {
     var openSettings: (() -> Void)?
 
     var body: some View {
-        Button("Run") { Library.shared.launch(program) }
+        Button(Library.shared.action(for: program).title) { Library.shared.runOrShow(program) }
+        AnotherCopyButton(program: program)
         if let openSettings {
             Button("Settings…", action: openSettings)
         }

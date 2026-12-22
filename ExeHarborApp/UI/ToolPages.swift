@@ -117,7 +117,7 @@ private struct EnvironmentSection: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 92, maximum: 110), spacing: 10, alignment: .top)], alignment: .leading, spacing: 14) {
                     ForEach(programs) { program in
                         ProgramTile(program: program)
-                            .onTapGesture(count: 2) { library.launch(program) }
+                            .onTapGesture(count: 2) { library.runOrShow(program) }
                             .contextMenu { ProgramMenu(program: program, removing: $removing) }
                     }
                 }

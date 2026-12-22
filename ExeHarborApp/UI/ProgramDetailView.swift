@@ -11,6 +11,7 @@ struct ProgramDetailView: View {
     @State private var shaderBytes: Int64 = 0
     @State private var removing: ProgramRecord?
     @State private var isWide = true
+    @FocusState private var isFocused: Bool
     @AppStorage(AppExtension.performanceOverlay.key) private var overlayAdded = false
 
     init(program: ProgramRecord) { self.program = program }
@@ -48,6 +49,10 @@ struct ProgramDetailView: View {
             .padding(.horizontal, 22).padding(.top, 8).padding(.bottom, 22)
         }
         .onGeometryChange(for: Bool.self) { $0.size.width >= 800 } action: { isWide = $0 }
+        // The page itself, or the window gives the keyboard to the first field and a stray key renames the program.
+        .focusable()
+        .focused($isFocused)
+        .focusEffectDisabled()
         .pageBackground()
         .confirmsRemoval(of: $removing)
         .navigationTitle(Text(verbatim: program.name))
@@ -55,6 +60,7 @@ struct ProgramDetailView: View {
             ToolbarItemGroup {
                 Button { showInFinder(program.executable) } label: { Label("Show in Finder", systemImage: "folder") }
                 Menu {
+                    AnotherCopyButton(program: program)
                     if let shortcut = program.shortcutPath {
                         Button("Show Mac Shortcut") { showInFinder(URL(fileURLWithPath: shortcut)) }
                     }
@@ -71,6 +77,7 @@ struct ProgramDetailView: View {
             measureShaders()
         }
         .onAppear {
+            isFocused = true
             log = library.log(of: program)
             measureShaders()
             name = program.name
@@ -100,8 +107,9 @@ struct ProgramDetailView: View {
                 .padding(.top, 4)
             }
             Spacer(minLength: 0)
-            Button { library.launch(program) } label: {
-                Label(library.starting.contains(program.id) ? "Starting…" : "Run", systemImage: "play")
+            let action = library.action(for: program)
+            Button { library.runOrShow(program) } label: {
+                Label(library.starting.contains(program.id) ? "Starting…" : action.title, systemImage: action.systemImage)
                     .font(.system(size: 15.5, weight: .semibold)).padding(.horizontal, 8).frame(height: 32)
             }
             .primaryButton().controlSize(.large)
@@ -259,7 +267,7 @@ struct ProgramDetailView: View {
             }
             if let shortcut = program.shortcutPath {
                 SettingRow("Mac shortcut", note: "In your Applications folder", isLast: isSteamGame) {
-                    Button("Show") { showInFinder(URL(fileURLWithPath: shortcut)) }.accessibilityLabel(Text("Show Mac Shortcut"))
+                    Button("Show in Finder") { showInFinder(URL(fileURLWithPath: shortcut)) }.accessibilityLabel(Text("Show Mac Shortcut"))
                 }
             }
             if !isSteamGame {
