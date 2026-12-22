@@ -6,14 +6,20 @@ Windows programs on your Mac, as Mac apps. A native macOS app (Swift, SwiftUI) f
 that installs and runs Windows programs with an engine built for arm64: Wine with FEX, no
 Rosetta.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/programs-dark.png"><img src="docs/screenshots/programs-light.png" alt="The library: 7-Zip, KeePass, Notepad++ and VLC, each with its own icon"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/programs-dark.png"><img src="docs/screenshots/programs-light.png" alt="The library: two programs running in the harbor at the top, with Show and Quit, and the other programs as cards below"></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/program-dark.png"><img src="docs/screenshots/program-light.png" alt="A program's page: a large Run button, four graphics choices, a chart of how long the latest starts took, and its settings"></picture>
 
 ## What it does
 
 - **Open a Windows file and it runs.** Double-click a `.exe`, `.msi` or `.lnk`, drop it on the
   window or the Dock icon, or choose File › Open Windows Program…. Before the first run a card
   says what the file is (program or installer, the CPU it was built for, the graphics it uses)
-  and anything known to stop it.
+  and anything known to stop it. Opening the `.exe` of a program that already runs brings its window
+  forward; a second copy starts from **Open Another Copy** in the program's menu.
+- **A harbor for what runs.** Running programs are moored at the top of the library, each with its
+  icon, how long it has run, Show and Quit, and a game's measured frame rate when it has the
+  Performance Overlay on. Below them every program is a card with its own icon and a run button.
 - **Each program is a Mac app.** ExeHarbor makes a small app for every program in
   `~/Applications/ExeHarbor`, with the program's own name and icon, so it shows in the Dock,
   ⌘Tab, Spotlight and Launchpad like any other app.
@@ -34,7 +40,8 @@ Rosetta.
 - **What a program needs, before it fails.** A .NET Framework program gets Wine Mono, a .NET
   program the .NET Desktop Runtime, and a program built on MFC the Visual C++ Redistributable,
   installed into its environment before its first run.
-- **Settings that come from measurements.** ⌘ works as Ctrl, the hardware x86 memory ordering of
+- **Settings that come from measurements.** A program's page has the graphics choices in plain words
+  and a chart of how long its latest starts took. ⌘ works as Ctrl, the hardware x86 memory ordering of
   Apple silicon, msync, an environment kept up for a minute after its last program so the next
   start is about twice as fast. Each program can override the Direct3D implementation, msync and the
   cores it sees; each environment can draw at Retina resolution for programs
@@ -52,7 +59,10 @@ Rosetta.
   Each of these was checked on the program that showed it, against CrossOver 26.3 on the same Mac.
   An Unreal Engine game, Steam's too, starts with Direct3D 11: its Direct3D 12 renderer shows a
   black window on the engine (checked on Lyra, Unreal Engine 5.2). A program's page can still pick
-  Direct3D 11 or 12.
+  Direct3D 11 or 12, and a game that puts a renderer flag of its own on its command line keeps it:
+  Unreal stops when it is given two.
+  A packed 32-bit game in which the engine's Direct3D 9 fails to start is run once more with wined3d
+  for the files it failed in; the program's page lists them and can undo it.
   On macOS 26, a program whose code writes into the pages it runs from (a section of writable code
   in the program or a DLL next to it) gets the engine's translator checking its code before every
   block: by default that engine's translator loses track of such code. Checked on a racing game
