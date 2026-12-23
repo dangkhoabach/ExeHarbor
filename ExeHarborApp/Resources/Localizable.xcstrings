@@ -1181,6 +1181,16 @@
         }
       }
     },
+    "Loading" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang tải"
+          }
+        }
+      }
+    },
     "Look" : {
       "localizations" : {
         "vi" : {

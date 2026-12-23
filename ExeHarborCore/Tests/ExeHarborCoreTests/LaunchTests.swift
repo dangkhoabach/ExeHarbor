@@ -334,6 +334,16 @@ struct LogTests {
         #expect(LogFinding.missingDLL("winscard.dll").fix == nil)
     }
 
+    @Test func findsTheLinesThatMatterInALongLog() {
+        let filler = String(repeating: "0024:fixme:d3d:made_up (0x7ff0, 4), stub\r\n", count: 20_000)
+        // Two signs in one line, Windows line ends, and a last line without one.
+        let log = filler + "0024:err:module:import_dll Library A.dll (which is needed by L\"C:\\\\Unhandled x.exe\") not found\r\n"
+            + filler + "wine: Unhandled exception 0xc0000005 at address 1"
+        #expect(LogExplainer.findings(in: log) == [.missingDLL("a.dll"), .crashed("Unhandled exception 0xc0000005 at address 1")])
+        #expect(LogExplainer.findings(in: filler).isEmpty)
+        #expect(LogExplainer.findings(in: "").isEmpty)
+    }
+
     @Test func recognisesACrashOfNoExecute() {
         // Lines from AvatarStar's launcher (handled, nested until the 64-bit stack overflows) and a probe (unhandled).
         #expect(LogExplainer.showsNoExecuteCrash(in: """

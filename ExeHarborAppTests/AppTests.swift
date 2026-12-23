@@ -48,7 +48,7 @@ struct AppTests {
 
     @Test func everyStringHasAVietnameseTranslation() throws {
         let catalog = try #require(Bundle.main.path(forResource: "vi", ofType: "lproj").flatMap(Bundle.init(path:)))
-        for key in ["Open Another Copy", "Show", "In the harbor", "Something wrong?", "Programs", "Run", "Download the Engine", "Environments", "Open Windows Program…"] {
+        for key in ["Loading", "Open Another Copy", "Show", "In the harbor", "Something wrong?", "Programs", "Run", "Download the Engine", "Environments", "Open Windows Program…"] {
             #expect(catalog.localizedString(forKey: key, value: "MISSING", table: nil) != "MISSING", "\(key)")
         }
     }
@@ -151,6 +151,16 @@ struct AppTests {
         #expect(program("Tool").opensMoreThanOnce)
         #expect(!program("Game", steam: 7).opensMoreThanOnce)
         #expect(!ProgramRecord(environmentID: UUID(), name: "Steam", executablePath: "/x/Steam/steam.exe", company: "Valve Corporation").opensMoreThanOnce)
+    }
+
+    @Test func aProgramsLogIsReadWithoutFrameTimesAndExplained() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).log")
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect(Library.ProgramLog(file: file).text.isEmpty)   // not run yet: an empty log, not one still being read
+        try "one\n\(FrameLog.marker) 60\n0264:fixme:powershell:wmain stub.\n".write(to: file, atomically: true, encoding: .utf8)
+        let log = Library.ProgramLog(file: file)
+        #expect(log.text == "one\n0264:fixme:powershell:wmain stub.\n")
+        #expect(log.findings == [.usesPowerShell])
     }
 
     @Test func waterMovesOnlyInFrontAndWithMotionAllowed() {

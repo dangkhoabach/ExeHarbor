@@ -926,10 +926,23 @@ final class Library {
         item.launchID.flatMap { try? database?.launch($0) }?.firstWindowMs.map { Double($0) / 1000 }
     }
 
-    /// Without the Performance Overlay's frame times, a line a second.
-    func log(of program: ProgramRecord) -> String {
-        let text = (try? String(contentsOf: logFile(of: program), encoding: .utf8)) ?? ""
-        return text.split(separator: "\n", omittingEmptySubsequences: false).filter { !$0.contains(FrameLog.marker) }.joined(separator: "\n")
+    /// A program's log and what it says went wrong.
+    struct ProgramLog {
+        let text: String
+        let findings: [LogFinding]
+
+        /// Without the Performance Overlay's frame times, a line a second.
+        init(file: URL) {
+            let whole = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+            text = whole.split(separator: "\n", omittingEmptySubsequences: false).filter { !$0.contains(FrameLog.marker) }.joined(separator: "\n")
+            findings = LogExplainer.findings(in: text)
+        }
+    }
+
+    /// Off the main thread: a game's log can be tens of MB, which takes seconds.
+    func log(of program: ProgramRecord) async -> ProgramLog {
+        let file = logFile(of: program)
+        return await Task.detached { ProgramLog(file: file) }.value
     }
 
     // MARK: - Steam games

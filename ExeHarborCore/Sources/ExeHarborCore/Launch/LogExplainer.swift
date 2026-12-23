@@ -22,10 +22,27 @@ public enum LogFinding: Sendable, Equatable, Hashable {
 }
 
 public enum LogExplainer {
+    /// What every line that `findings` tells apart has in it.
+    private static let signs = try? NSRegularExpression(
+        pattern: #"which is needed by|not installed|Could not find Wine Gecko|:powershell:wmain stub|Unhandled "#)
+
+    /// The lines of `log` with one of the signs, found in one pass: a game's log can be tens of
+    /// MB, and looking for each sign in each of its lines took 15 seconds for 50 MB.
+    private static func signLines(of log: String) -> String {
+        let text = log as NSString
+        var lines = "", end = 0
+        for match in signs?.matches(in: log, range: NSRange(location: 0, length: text.length)) ?? [] where match.range.location >= end {
+            let line = text.lineRange(for: match.range)
+            lines += text.substring(with: line)
+            end = NSMaxRange(line)
+        }
+        return lines
+    }
+
     public static func findings(in log: String) -> [LogFinding] {
         var found: [LogFinding] = []
         func add(_ finding: LogFinding) { if !found.contains(finding) { found.append(finding) } }
-        for line in log.split(whereSeparator: \.isNewline) {
+        for line in signLines(of: log).split(whereSeparator: \.isNewline) {
             let text = String(line)
             if let dll = capture(#"Library ([^ ]+) \(which is needed by"#, text) {
                 add(.missingDLL(dll.lowercased()))

@@ -5,7 +5,9 @@ import SwiftUI
 struct ProgramDetailView: View {
     let program: ProgramRecord
     private var library = Library.shared
-    @State private var log = ""
+    /// nil until it is first read; while it is read again, the one read before stays.
+    @State private var log: Library.ProgramLog?
+    @State private var logReading: Task<Void, Never>?
     @State private var name = ""
     @State private var argumentsText = ""
     @State private var shaderBytes: Int64 = 0
@@ -20,7 +22,6 @@ struct ProgramDetailView: View {
     private var launches: [LaunchRecord] { (try? library.database?.launches(of: program.id)) ?? [] }
     private var launchCount: Int { (try? library.database?.launchCount(of: program.id)) ?? 0 }
     private var timedLaunches: [LaunchRecord] { (try? library.database?.timedLaunches(of: program.id)) ?? [] }
-    private var findings: [LogFinding] { LogExplainer.findings(in: log) }
     private var isSteamGame: Bool { program.steamAppID != nil }
     /// Run by the engine's translator, where no-execute applies (UserOverrides.noExecute).
     private var is32Bit: Bool { program.architecture == "x86" && !isSteamGame }
@@ -64,7 +65,7 @@ struct ProgramDetailView: View {
                     if let shortcut = program.shortcutPath {
                         Button("Show Mac Shortcut") { showInFinder(URL(fileURLWithPath: shortcut)) }
                     }
-                    Button("Copy Report", action: copyReport)
+                    Button("Copy Report", action: copyReport).disabled(log == nil)
                     Divider()
                     Button("Remove from Library…", role: .destructive) { removing = program }
                 } label: { Label("More", systemImage: "ellipsis") }
@@ -73,12 +74,12 @@ struct ProgramDetailView: View {
         }
         // A run with diagnostics shows what it found as soon as the program stops.
         .onChange(of: library.running) { _, _ in
-            log = library.log(of: program)
+            readLog()
             measureShaders()
         }
         .onAppear {
             isFocused = true
-            log = library.log(of: program)
+            readLog()
             measureShaders()
             name = program.name
             argumentsText = (program.overrides.arguments ?? program.arguments).joined(separator: " ")
@@ -308,22 +309,29 @@ struct ProgramDetailView: View {
             HStack {
                 cardTitle("Troubleshooting")
                 Spacer()
-                Button("Copy Report", action: copyReport)
-                Button("Reload Log") { log = library.log(of: program) }
+                Button("Copy Report", action: copyReport).disabled(log == nil)
+                Button("Reload Log", action: readLog)
             }
             .secondaryButton()
-            ForEach(findings, id: \.self) { FindingRow(finding: $0, environmentID: program.environmentID) }
-            if log.isEmpty {
-                Text("The log of its last run is empty.").font(.system(size: 12.5)).foregroundStyle(Palette.mutedText)
-            } else {
-                ScrollView {
-                    Text(verbatim: String(log.suffix(6000)))
-                        .font(.system(.caption, design: .monospaced)).foregroundStyle(Palette.secondaryText)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(10)
+            if let log {
+                ForEach(log.findings, id: \.self) { FindingRow(finding: $0, environmentID: program.environmentID) }
+                if log.text.isEmpty {
+                    Text("The log of its last run is empty.").font(.system(size: 12.5)).foregroundStyle(Palette.mutedText)
+                } else {
+                    ScrollView {
+                        Text(verbatim: String(log.text.suffix(6000)))
+                            .font(.system(.caption, design: .monospaced)).foregroundStyle(Palette.secondaryText)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                    }
+                    .frame(height: 180)
+                    .background(Palette.field, in: .rect(cornerRadius: 10))
                 }
-                .frame(height: 180)
-                .background(Palette.field, in: .rect(cornerRadius: 10))
+            } else {
+                // Nine lines fill the log's own box; the gutter stands for the thread number Wine starts a line with.
+                SkeletonCode(lines: 9)
+                    .frame(height: 180)
+                    .background(Palette.field, in: .rect(cornerRadius: 10))
             }
         }
         .padding(.horizontal, 18).padding(.vertical, 16)
@@ -346,9 +354,18 @@ struct ProgramDetailView: View {
         // A Steam game runs with Steam's command, and writes to Steam's log.
         let planned = isSteamGame ? library.steamClient(in: program.environmentID) ?? program : program
         let report = DiagnosticReport.make(appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
-                                           engine: library.descriptor, plan: library.plan(for: planned), log: log)
+                                           engine: library.descriptor, plan: library.plan(for: planned), log: log?.text ?? "")
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(report, forType: .string)
+    }
+
+    private func readLog() {
+        logReading?.cancel()
+        logReading = Task {
+            let read = await library.log(of: program)
+            // Another read may have begun meanwhile; its log is newer.
+            if !Task.isCancelled { log = read }
+        }
     }
 
     private func measureShaders() {
