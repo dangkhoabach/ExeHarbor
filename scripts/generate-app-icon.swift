@@ -1,8 +1,8 @@
-// Renders the app icon set from code: on the dark rounded square the
-// author's other apps' icons share, a window whose lower edge is the hull
-// of a boat, afloat on a wave: a Windows program come into harbour. One
-// lime gradient, so the project needs no design tool to produce
+// Renders the app icon set from code, so the project needs no design tool to produce
 // ExeHarborApp/Resources/Assets.xcassets/AppIcon.appiconset.
+//
+// The icon is a rounded square in the app's colour with two layers on it: behind, see-through, water;
+// in front, solid, the ship that carries a window across it. All of the author's apps are built this way.
 //
 // Run once (or whenever the look changes):
 //   swift scripts/generate-app-icon.swift
@@ -12,99 +12,112 @@ let root = URL(fileURLWithPath: CommandLine.arguments.first!).deletingLastPathCo
 let iconset = root.appendingPathComponent("ExeHarborApp/Resources/Assets.xcassets/AppIcon.appiconset")
 try FileManager.default.createDirectory(at: iconset, withIntermediateDirectories: true)
 
-func color(_ hex: UInt32) -> NSColor {
-    NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+let tileTop: UInt32 = 0xC3F36A, tileBottom: UInt32 = 0x84CC16, ink: UInt32 = 0x16240A
+/// A light glyph on a deep tile, or a dark glyph on a bright one. The layer behind and the shadow follow from it.
+let inkIsLight = false
+
+func color(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {
+    CGColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
 }
 
-/// The point `radius` away from `center` at `degrees`, counterclockwise from the right.
-func point(_ center: NSPoint, _ radius: CGFloat, _ degrees: CGFloat) -> NSPoint {
-    let angle = degrees * .pi / 180
-    return NSPoint(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle))
+func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
+
+/// A rectangle with round corners.
+func bar(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, _ radius: CGFloat) -> CGPath {
+    CGPath(roundedRect: CGRect(x: x, y: y, width: width, height: height), cornerWidth: radius, cornerHeight: radius, transform: nil)
 }
 
-func line(from: NSPoint, to: NSPoint, width: CGFloat) -> NSBezierPath {
-    let path = NSBezierPath()
-    path.lineWidth = width
-    path.lineCapStyle = .round
-    path.move(to: from)
-    path.line(to: to)
-    return path
+/// A stroked line through `points`, with round ends and corners.
+func line(_ c: CGContext, _ points: [CGPoint], _ width: CGFloat) {
+    c.setLineWidth(width); c.setLineCap(.round); c.setLineJoin(.round)
+    c.addLines(between: points); c.strokePath()
 }
 
-/// Drawn on a 1024-point canvas; every size is scaled down from it.
-func drawIcon() {
-    let body = NSRect(x: 100, y: 100, width: 824, height: 824)
-    color(0x121214).setFill()
-    NSBezierPath(roundedRect: body, xRadius: 185, yRadius: 185).fill()
+/// A gradient from the top of the tile to its bottom. Each stop is a place between 0 and 1 and a colour.
+func shade(_ c: CGContext, _ stops: [(CGFloat, CGColor)]) {
+    let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: stops.map { $0.1 } as CFArray, locations: stops.map { $0.0 })!
+    c.drawLinearGradient(gradient, start: p(0, 100), end: p(0, 924), options: [])
+}
 
-    // The window and its hull, one outline: rounded top corners, sides down
-    // to the deck, the hull flaring out and back in under it.
-    let ship = NSBezierPath()
-    ship.lineWidth = 44
-    ship.lineJoinStyle = .round
-    ship.lineCapStyle = .round
-    ship.move(to: NSPoint(x: 300, y: 470))
-    ship.line(to: NSPoint(x: 300, y: 712))
-    ship.appendArc(withCenter: NSPoint(x: 352, y: 712), radius: 52, startAngle: 180, endAngle: 90, clockwise: true)
-    ship.line(to: NSPoint(x: 672, y: 764))
-    ship.appendArc(withCenter: NSPoint(x: 672, y: 712), radius: 52, startAngle: 90, endAngle: 0, clockwise: true)
-    ship.line(to: NSPoint(x: 724, y: 470))
-    ship.line(to: NSPoint(x: 808, y: 470))
-    ship.line(to: NSPoint(x: 712, y: 362))
-    ship.line(to: NSPoint(x: 312, y: 362))
-    ship.line(to: NSPoint(x: 216, y: 470))
-    ship.close()
+/// The layer behind: water.
+func drawBack(_ c: CGContext) {
+    c.setLineWidth(46); c.setLineCap(.round); c.setLineJoin(.round)
+    c.move(to: p(232, 752))
+    for i in 0..<8 { let x = 232 + CGFloat(i) * 70; c.addQuadCurve(to: p(x + 70, 752), control: p(x + 35, i % 2 == 0 ? 714 : 790)) }
+    c.strokePath()
+}
 
-    // The title bar and its three buttons.
-    let titleBar = line(from: NSPoint(x: 300, y: 650), to: NSPoint(x: 724, y: 650), width: 36)
-    let buttons = NSBezierPath()
-    for x in [362, 418, 474] as [CGFloat] {
-        buttons.append(NSBezierPath(ovalIn: NSRect(x: x - 19, y: 688, width: 38, height: 38)))
+/// The layer in front: the ship that carries a window across it.
+func drawFront(_ c: CGContext) {
+    // The title bar of the window, with three dots cut out of it.
+    c.saveGState(); c.clip(to: CGRect(x: 0, y: 0, width: 1024, height: 358))
+    c.addPath(bar(352, 290, 320, 140, 46))
+    for x in [398.0, 440.0, 482.0] { c.addEllipse(in: CGRect(x: x - 13, y: 312, width: 26, height: 26)) }
+    c.fillPath(using: .evenOdd); c.restoreGState()
+    c.fill(CGRect(x: 352, y: 378, width: 320, height: 152))
+    // The hull: a trapezoid with rounded corners.
+    let corners = [p(791.4, 550), p(687.2, 680), p(336.8, 680), p(232.6, 550)], radii: [CGFloat] = [14, 40, 40, 14]
+    c.move(to: p(512, 550))
+    for i in 0..<4 { c.addArc(tangent1End: corners[i], tangent2End: i == 3 ? p(512, 550) : corners[i + 1], radius: radii[i]) }
+    c.closePath(); c.fillPath()
+}
+
+/// Drawn on a 1024-point canvas with y pointing down; every size is scaled down from it.
+/// A shadow is measured in pixels, not in points of the canvas, so it takes `scale`.
+func drawIcon(_ c: CGContext, scale: CGFloat) {
+    // macOS icon grid: the rounded square occupies about 80% of the canvas.
+    let tile = bar(100, 100, 824, 824, 185)
+    c.saveGState()
+    c.setShadow(offset: CGSize(width: 0, height: -22 * scale), blur: 40 * scale, color: color(0x000000, 0.3))
+    c.addPath(tile); c.setFillColor(color(tileBottom)); c.fillPath()
+    c.restoreGState()
+
+    c.saveGState()
+    c.addPath(tile); c.clip()
+    shade(c, [(0, color(tileTop)), (1, color(tileBottom))])
+    shade(c, [(0, color(0xFFFFFF, 0.26)), (0.5, color(0xFFFFFF, 0)), (1, color(0xFFFFFF, 0))])
+    c.restoreGState()
+
+    // A light rim at the top edge and a dark one at the bottom.
+    c.saveGState()
+    c.addPath(bar(102, 102, 820, 820, 183)); c.setLineWidth(4); c.replacePathWithStrokedPath(); c.clip()
+    shade(c, [(0, color(0xFFFFFF, 0.6)), (0.35, color(0xFFFFFF, 0)), (1, color(0x000000, 0.16))])
+    c.restoreGState()
+
+    c.saveGState()
+    c.setAlpha(inkIsLight ? 0.4 : 0.24)
+    c.beginTransparencyLayer(auxiliaryInfo: nil)
+    c.setFillColor(color(ink)); c.setStrokeColor(color(ink))
+    drawBack(c)
+    c.endTransparencyLayer()
+    c.restoreGState()
+
+    c.saveGState()
+    if inkIsLight {
+        c.setShadow(offset: CGSize(width: 0, height: -10 * scale), blur: 24 * scale, color: color(tileBottom, 0.55))
+    } else {
+        c.setShadow(offset: CGSize(width: 0, height: -6 * scale), blur: 16 * scale, color: color(0xFFFFFF, 0.35))
     }
-
-    // The water under the hull.
-    let wave = NSBezierPath()
-    wave.lineWidth = 36
-    wave.lineCapStyle = .round
-    wave.move(to: NSPoint(x: 196, y: 262))
-    for i in 0..<4 {
-        let x = 196 + CGFloat(i) * 158
-        wave.curve(to: NSPoint(x: x + 158, y: 262), controlPoint1: NSPoint(x: x + 52, y: 304), controlPoint2: NSPoint(x: x + 106, y: 220))
-    }
-
-    NSGraphicsContext.saveGraphicsState()
-    let context = NSGraphicsContext.current!.cgContext
-    context.beginTransparencyLayer(auxiliaryInfo: nil)
-    NSColor.white.setStroke()
-    NSColor.white.setFill()
-    ship.stroke()
-    titleBar.stroke()
-    buttons.fill()
-    wave.stroke()
-    NSGraphicsContext.current!.compositingOperation = .sourceIn
-    NSGradient(colors: [color(0xD9F99D), color(0x84CC16)])!.draw(in: NSRect(x: 0, y: 0, width: 1024, height: 1024), angle: -90)
-    context.endTransparencyLayer()
-    NSGraphicsContext.restoreGraphicsState()
+    c.beginTransparencyLayer(auxiliaryInfo: nil)
+    c.setFillColor(color(ink)); c.setStrokeColor(color(ink))
+    drawFront(c)
+    c.endTransparencyLayer()
+    c.restoreGState()
 }
 
-var entries: [[String: String]] = []
+// Contents.json already lists these file names, so only the pictures are written.
 for (points, scale) in [(16, 1), (16, 2), (32, 1), (32, 2), (128, 1), (128, 2), (256, 1), (256, 2), (512, 1), (512, 2)] {
     let pixels = points * scale
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8,
                                samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-    NSGraphicsContext.saveGraphicsState()
-    let context = NSGraphicsContext(bitmapImageRep: rep)!
-    context.imageInterpolation = .high
-    NSGraphicsContext.current = context
-    let transform = NSAffineTransform()
-    transform.scale(by: CGFloat(pixels) / 1024)
-    transform.concat()
-    drawIcon()
-    NSGraphicsContext.restoreGraphicsState()
+    let context = NSGraphicsContext(bitmapImageRep: rep)!.cgContext
+    context.interpolationQuality = .high
+    // The canvas is 1024 points with y pointing down, as the numbers above are written.
+    let factor = CGFloat(pixels) / 1024
+    context.translateBy(x: 0, y: CGFloat(pixels))
+    context.scaleBy(x: factor, y: -factor)
+    drawIcon(context, scale: factor)
     let name = "icon_\(points)x\(points)\(scale == 2 ? "@2x" : "").png"
     try rep.representation(using: .png, properties: [:])!.write(to: iconset.appendingPathComponent(name))
-    entries.append(["filename": name, "idiom": "mac", "scale": "\(scale)x", "size": "\(points)x\(points)"])
 }
-let contents: [String: Any] = ["images": entries, "info": ["author": "xcode", "version": 1]]
-try JSONSerialization.data(withJSONObject: contents, options: [.prettyPrinted, .sortedKeys]).write(to: iconset.appendingPathComponent("Contents.json"))
-print("Wrote \(entries.count) icons to \(iconset.path)")
+print("Wrote 10 icons to \(iconset.path)")
