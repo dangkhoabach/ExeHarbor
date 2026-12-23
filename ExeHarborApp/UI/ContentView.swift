@@ -39,6 +39,14 @@ struct ContentView: View {
         } message: {
             Text(verbatim: library.errorMessage ?? "")
         }
+        .alert("This game's anti-cheat cannot work on a Mac", isPresented: Binding(get: { library.antiCheatWarning != nil },
+                                                                                  set: { if !$0 { library.antiCheatWarning = nil } }),
+               presenting: library.antiCheatWarning) { warning in
+            Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
+            Button("Run Anyway") { library.launch(library.acceptAntiCheat(of: warning.program)) }
+        } message: { warning in
+            Text("\(warning.program.name) uses \(warning.antiCheat), anti-cheat with a Windows driver that cannot run on macOS. The game may not start, or may remove you from online matches. Before you play with your account, ask the game's publisher whether they allow it on a Mac.")
+        }
     }
 
     @ViewBuilder

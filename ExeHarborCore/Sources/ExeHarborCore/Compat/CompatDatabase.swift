@@ -128,6 +128,13 @@ public struct CompatDatabase: Sendable {
         }.joined(separator: "\n")
     }
 
+    /// The kernel-level anti-cheat to warn about before `program` runs. Not for a Steam game that
+    /// has a rule of its own: its arguments start it without the anti-cheat (GTA V's Story Mode).
+    public func antiCheat(of program: ProgramRecord) -> String? {
+        if let id = program.steamAppID, rules.contains(where: { $0.match.steamAppID == id }) { return nil }
+        return ProgramInspector.antiCheat(for: program.executable)
+    }
+
     /// Dotted version numbers compared part by part, missing parts as 0.
     static func compare(_ a: String, _ b: String) -> ComparisonResult {
         func parts(_ s: String) -> [Int] {

@@ -101,6 +101,16 @@
         }
       }
     },
+    "%@ uses %@, anti-cheat with a Windows driver that cannot run on macOS. The game may not start, or may remove you from online matches. Before you play with your account, ask the game's publisher whether they allow it on a Mac." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ dùng %2$@, phần mềm chống gian lận có driver Windows không chạy được trên macOS. Game có thể không mở được, hoặc đưa bạn ra khỏi trận chơi mạng. Trước khi chơi bằng tài khoản của mình, hãy hỏi nhà phát hành xem họ có cho chơi trên Mac không."
+          }
+        }
+      }
+    },
     "%lld running" : {
       "localizations" : {
         "vi" : {
@@ -1051,12 +1061,12 @@
         }
       }
     },
-    "It uses %@, anti-cheat that needs a Windows kernel driver. It cannot run on macOS." : {
+    "It uses %@, anti-cheat with a Windows driver that cannot run on macOS. The game may not start, or may remove you from online matches." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nó dùng %@, một phần mềm chống gian lận cần driver nhân Windows. Nó không thể chạy trên macOS."
+            "value" : "Nó dùng %@, phần mềm chống gian lận có driver Windows không chạy được trên macOS. Game có thể không mở được, hoặc đưa bạn ra khỏi trận chơi mạng."
           }
         }
       }
@@ -1869,6 +1879,16 @@
         }
       }
     },
+    "Run Anyway" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vẫn chạy"
+          }
+        }
+      }
+    },
     "Run Benchmark" : {
       "localizations" : {
         "vi" : {
@@ -2365,6 +2385,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chữ ký hợp lệ."
+          }
+        }
+      }
+    },
+    "This game's anti-cheat cannot work on a Mac" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phần mềm chống gian lận của game này không hoạt động trên Mac"
           }
         }
       }

@@ -141,8 +141,9 @@ GravityMark at 1600×900 in a window, against the Mac build on Metal (82.6 fps):
 
 ## What does not work
 
-- **Kernel-level anti-cheat** (Easy Anti-Cheat, BattlEye, Vanguard and the like) and anything
-  else that needs a Windows driver. ExeHarbor says so before the first run.
+- **Kernel-level anti-cheat** (Easy Anti-Cheat, BattlEye, Vanguard, ApexProtect and the like) and
+  anything else that needs a Windows driver: the game does not start, or removes you from online
+  matches. ExeHarbor says so before the first run.
 - **WebView2 apps** (Yaak, and apps built with Tauri) open an empty window: on macOS 26 WebView2
   draws in a program of its own, which the switches that fix Electron do not reach; on macOS 27
   that program stops a few seconds after it starts. On macOS 26, Electron apps that refuse unknown

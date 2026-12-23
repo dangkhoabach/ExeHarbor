@@ -123,6 +123,9 @@ struct ProgramDetailView: View {
     // MARK: - Notices
 
     @ViewBuilder private var notices: some View {
+        if let name = library.compat.antiCheat(of: program) {
+            notice("It uses \(name), anti-cheat with a Windows driver that cannot run on macOS. The game may not start, or may remove you from online matches.", systemImage: "exclamationmark.shield")
+        }
         if PowerState.shared.isLowPowerModeEnabled {
             notice("Low Power Mode is on: the Mac slows its processor and graphics, and games run slower.", systemImage: "battery.25percent")
         }

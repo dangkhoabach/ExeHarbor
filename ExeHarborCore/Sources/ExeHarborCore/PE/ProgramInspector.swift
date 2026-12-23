@@ -9,7 +9,7 @@ public struct ProgramFacts: Sendable, Equatable {
 
     /// Something known to stop the program, or to need an extra component.
     public enum Risk: Sendable, Equatable, Hashable {
-        /// Kernel-level anti-cheat: it cannot run on macOS at all.
+        /// Kernel-level anti-cheat: its driver cannot run on macOS, so the game does not start or loses its online play.
         case kernelAntiCheat(String)
         /// It installs or loads a Windows driver.
         case kernelDriver(String)
@@ -81,7 +81,7 @@ public enum ProgramInspector {
             isGUI: pe.subsystem != .console,
             graphics: graphics,
             installer: installerKind(pe, strings: strings, fileName: fileName),
-            risks: risks(pe, siblings: siblings, scanNeighbours: isOwnFolder, engineModules: engineModules),
+            risks: risks(pe, siblings: siblings, scanNeighbours: isOwnFolder, antiCheat: antiCheat(for: url), engineModules: engineModules),
             drawsWithChromium: isOwnFolder && isChromium(siblings: siblings),
             importsD3D12: pe.imports.contains("d3d12.dll") || isOwnFolder && neighbourImports(in: folder, siblings: siblings).contains("d3d12.dll"),
             isUnrealWithD3D11: unreal.map { takesDirect3D11($0, graphics: $0 == url ? graphics : namedGraphics(in: $0)) } ?? false)
@@ -308,7 +308,23 @@ public enum ProgramInspector {
         return siblings.contains { file in markers.contains { file.lowercased() == $0 || file.lowercased().hasSuffix("/" + $0) } }
     }
 
-    static func risks(_ pe: PEFile, siblings: [String], scanNeighbours: Bool, engineModules: Set<String>) -> [ProgramFacts.Risk] {
+    /// The kernel-level anti-cheat a game comes with, by the folder or file it always has next to
+    /// the program, or at the top of a Steam game's folder. Only asks whether each exists, which
+    /// macOS allows without a question in Desktop, Documents and Downloads too, where the folder
+    /// is not listed (`isSharedUserFolder`).
+    public static func antiCheat(for executable: URL) -> String? {
+        let places: [(path: String, name: String)] = [
+            ("EasyAntiCheat", "Easy Anti-Cheat"), ("BattlEye", "BattlEye"), ("XIGNCODE", "XIGNCODE3"),
+            ("GameGuard", "nProtect GameGuard"), ("avital/ApexProgress.xoe", "ApexProtect"),
+        ]
+        let folders = [executable.deletingLastPathComponent(), SteamLibrary.gameFolder(of: executable)].compactMap { $0 }
+        return places.first { place in
+            folders.contains { FileManager.default.fileExists(atPath: $0.appendingPathComponent(place.path).path) }
+        }?.name
+    }
+
+    static func risks(_ pe: PEFile, siblings: [String], scanNeighbours: Bool, antiCheat known: String? = nil,
+                      engineModules: Set<String>) -> [ProgramFacts.Risk] {
         var risks: [ProgramFacts.Risk] = []
         let lower = siblings.map { $0.lowercased() }
         let antiCheat: [(marker: String, name: String)] = [
@@ -316,9 +332,8 @@ public enum ProgramInspector {
             ("vgc.exe", "Riot Vanguard"), ("faceit", "FACEIT"), ("xigncode", "XIGNCODE3"),
             ("nprotect", "nProtect GameGuard"), ("gameguard", "nProtect GameGuard"),
         ]
-        if scanNeighbours, let hit = antiCheat.first(where: { item in lower.contains { $0.contains(item.marker) } }) {
-            risks.append(.kernelAntiCheat(hit.name))
-        }
+        let hit = scanNeighbours ? antiCheat.first { item in lower.contains { $0.contains(item.marker) } } : nil
+        if let name = known ?? hit?.name { risks.append(.kernelAntiCheat(name)) }
         if scanNeighbours, let driver = lower.first(where: { $0.hasSuffix(".sys") }) {
             risks.append(.kernelDriver((driver as NSString).lastPathComponent))
         }

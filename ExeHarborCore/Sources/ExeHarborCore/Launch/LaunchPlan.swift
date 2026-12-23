@@ -75,6 +75,8 @@ public struct UserOverrides: Sendable, Equatable, Codable {
     /// by file name, each with the engine (EngineDescriptor.folderName) on which the engine's own
     /// Direct3D 9 failed to initialize in it. On another engine they get the engine's own again.
     public var wined3dExecutables: [String: String]?
+    /// The user was told about the game's anti-cheat and runs it anyway: not asked again.
+    public var antiCheatAccepted: Bool?
 
     public init(graphics: GraphicsBackend? = nil, msync: Bool? = nil, cpuCount: Int? = nil,
                 metalHUD: Bool? = nil, arguments: [String]? = nil, maxFrameRate: Int? = nil, noExecute: Bool? = nil,

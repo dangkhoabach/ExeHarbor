@@ -104,7 +104,7 @@ struct RiskRow: View {
     private var text: Text {
         switch risk {
         case .kernelAntiCheat(let name):
-            Text("It uses \(name), anti-cheat that needs a Windows kernel driver. It cannot run on macOS.")
+            Text("It uses \(name), anti-cheat with a Windows driver that cannot run on macOS. The game may not start, or may remove you from online matches.")
         case .kernelDriver(let file):
             Text("It comes with a Windows driver (\(file)). Drivers do not run here; the parts that need it will fail.")
         case .webView2:

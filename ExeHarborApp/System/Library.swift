@@ -77,6 +77,7 @@ final class Library {
     /// Long work in progress, shown as a banner ("Installing Notepad++…").
     private(set) var activity: String?
     var errorMessage: String?
+    var antiCheatWarning: AntiCheatWarning?
 
     let descriptor = EngineDescriptor.current
     let storage = StorageLayout.standard
@@ -315,7 +316,8 @@ final class Library {
         } else {
             Task {
                 guard let environment = await defaultEnvironment() else { return }
-                if let program = add(inspection.url, facts: inspection.facts, environment: environment) {
+                if var program = add(inspection.url, facts: inspection.facts, environment: environment) {
+                    if inspection.facts.isBlocked { program = acceptAntiCheat(of: program) }   // the card said it
                     await installRequirements(of: program, facts: inspection.facts)
                     launch(program)
                 }
@@ -627,6 +629,11 @@ final class Library {
     ///   (`steam://rungameid/…`). A Steam that runs gets it from a second steam.exe, which
     ///   ends at once: then there is no start of Steam to follow.
     func launch(_ program: ProgramRecord, diagnostic: Bool = false, requirementsTried: Bool = false, address: String? = nil) {
+        if !diagnostic, program.overrides.antiCheatAccepted != true, let name = compat.antiCheat(of: program) {
+            antiCheatWarning = AntiCheatWarning(program: program, antiCheat: name)
+            WindowPresenter.showMainWindow()
+            return
+        }
         if let appID = program.steamAppID { return launchThroughSteam(program, appID: appID) }
         guard let engine else {
             errorMessage = String(localized: "The engine is not ready yet.", bundle: AppLocale.bundle)
@@ -697,6 +704,17 @@ final class Library {
             starting.remove(program.id)
             errorMessage = ErrorText.describe(error)
         }
+    }
+
+    /// A game whose anti-cheat cannot work here, held before its first run until the user decides.
+    struct AntiCheatWarning { let program: ProgramRecord, antiCheat: String }
+
+    @discardableResult
+    func acceptAntiCheat(of program: ProgramRecord) -> ProgramRecord {
+        var overrides = program.overrides
+        overrides.antiCheatAccepted = true
+        setOverrides(overrides, for: program)
+        return programs.first { $0.id == program.id } ?? program
     }
 
     /// The program's Mac app in ~/Applications/ExeHarbor, made when the

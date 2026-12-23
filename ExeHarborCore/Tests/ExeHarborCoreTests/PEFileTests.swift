@@ -133,6 +133,31 @@ struct ProgramInspectorTests {
         #expect(facts.risks.contains(.kernelAntiCheat("Easy Anti-Cheat")))
     }
 
+    @Test func findsAntiCheatByWhereItAlwaysSits() throws {
+        let apex = try write(PEBuilder(), name: "game.exe", in: temp(), siblings: ["avital/ApexProgress.xoe"])
+        #expect(ProgramInspector.antiCheat(for: apex) == "ApexProtect")
+        #expect(ProgramInspector.inspect(apex).risks.contains(.kernelAntiCheat("ApexProtect")))
+        #expect(ProgramInspector.antiCheat(for: try write(PEBuilder(), name: "game.exe", in: temp())) == nil)
+
+        // At the top of a Steam game's folder, above the program; not in the folder of another game.
+        let common = temp().appendingPathComponent("steamapps/common")
+        let game = try write(PEBuilder(), name: "g.exe", in: common.appendingPathComponent("Game/Binaries/Win64"))
+        try FileManager.default.createDirectory(at: common.appendingPathComponent("Game/EasyAntiCheat"), withIntermediateDirectories: true)
+        let other = try write(PEBuilder(), name: "o.exe", in: common.appendingPathComponent("Other"))
+        #expect(ProgramInspector.antiCheat(for: game) == "Easy Anti-Cheat")
+        #expect(ProgramInspector.antiCheat(for: other) == nil)
+
+        // GTA V: a rule of its own starts it without BattlEye.
+        let rule = CompatRule(id: "gta", match: .init(steamAppID: 271590), verdict: .works, note: "")
+        let database = CompatDatabase(rules: [rule])
+        func program(_ id: Int?) -> ProgramRecord {
+            ProgramRecord(environmentID: UUID(), name: "Game", executablePath: game.path, steamAppID: id)
+        }
+        #expect(database.antiCheat(of: program(271590)) == nil)
+        #expect(database.antiCheat(of: program(10)) == "Easy Anti-Cheat")
+        #expect(database.antiCheat(of: program(nil)) == "Easy Anti-Cheat")
+    }
+
     @Test func flagsWebView2ChromiumAndDotNet() throws {
         let web = try write(PEBuilder(delayImports: ["WebView2Loader.dll"]), name: "w.exe", in: temp())
         #expect(ProgramInspector.inspect(web).risks.contains(.webView2))
