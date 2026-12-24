@@ -357,7 +357,7 @@ public enum ProgramInspector {
 
     /// The home folder itself, temporary folders, and anywhere inside Desktop,
     /// Documents or Downloads, which macOS asks the user about before an app reads them.
-    static func isSharedUserFolder(_ folder: URL) -> Bool {
+    public static func isSharedUserFolder(_ folder: URL) -> Bool {
         let fm = FileManager.default
         let path = folder.standardizedFileURL.path
         let protected: [FileManager.SearchPathDirectory] = [.downloadsDirectory, .desktopDirectory, .documentDirectory]

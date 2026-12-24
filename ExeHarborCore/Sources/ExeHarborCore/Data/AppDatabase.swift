@@ -107,6 +107,79 @@ public struct BenchResultRecord: Codable, Sendable, Identifiable, Equatable, Fet
     public mutating func didInsert(_ inserted: InsertionSuccess) { id = inserted.rowID }
 }
 
+/// The frame times of one run of a game (`FrameSessionFile` holds the frames), with what it ran with.
+public struct FrameSessionRecord: Codable, Sendable, Identifiable, Equatable, FetchableRecord, PersistableRecord {
+    public static let databaseTableName = "frameSession"
+    public var id: UUID
+    public var programID: UUID
+    public var launchID: Int64?
+    public var startedAt: Date
+    public var endedAt: Date
+    public var frameCount: Int
+    public var averageFPS: Double
+    /// Nil for a run too short to have them (`FrameStatistics`).
+    public var onePercentLow: Double?
+    public var tenthPercentLow: Double?
+    public var medianMs: Double
+    /// `EngineDescriptor.folderName`.
+    public var engine: String
+    /// The program's graphics setting, `GraphicsBackend`'s raw value.
+    public var graphics: String
+    public var maxFrameRate: Int?
+    /// The game's window in points, and its display's refresh rate.
+    public var windowWidth: Int?
+    public var windowHeight: Int?
+    public var displayHz: Int?
+    public var label: String
+    public var isPinned: Bool
+
+    public init(id: UUID = UUID(), programID: UUID, launchID: Int64?, startedAt: Date, endedAt: Date, statistics: FrameStatistics,
+                engine: String, graphics: String, maxFrameRate: Int? = nil, windowWidth: Int? = nil, windowHeight: Int? = nil,
+                displayHz: Int? = nil, label: String = "", isPinned: Bool = false) {
+        self.id = id
+        self.programID = programID
+        self.launchID = launchID
+        self.startedAt = startedAt
+        self.endedAt = endedAt
+        frameCount = statistics.frameCount
+        averageFPS = statistics.averageFPS
+        onePercentLow = statistics.onePercentLow
+        tenthPercentLow = statistics.tenthPercentLow
+        medianMs = statistics.medianMs
+        self.engine = engine
+        self.graphics = graphics
+        self.maxFrameRate = maxFrameRate
+        self.windowWidth = windowWidth
+        self.windowHeight = windowHeight
+        self.displayHz = displayHz
+        self.label = label
+        self.isPinned = isPinned
+    }
+}
+
+/// A folder of a game's saves, for its backups.
+public struct SaveLocationRecord: Codable, Sendable, Identifiable, Equatable, FetchableRecord, PersistableRecord {
+    public static let databaseTableName = "saveLocation"
+    public var id: UUID
+    public var programID: UUID
+    /// As Windows names it in the game's environment.
+    public var path: String
+    public var root: SaveRoot
+    /// Whether backups hold it.
+    public var isOn: Bool
+    /// By the user, not found after a run.
+    public var isAdded: Bool
+
+    public init(id: UUID = UUID(), programID: UUID, path: String, root: SaveRoot, isOn: Bool, isAdded: Bool) {
+        self.id = id
+        self.programID = programID
+        self.path = path
+        self.root = root
+        self.isOn = isOn
+        self.isAdded = isAdded
+    }
+}
+
 /// The library: environments, programs, launches and benchmark results.
 public final class AppDatabase: Sendable {
     public let writer: any DatabaseWriter
@@ -169,6 +242,39 @@ public final class AppDatabase: Sendable {
         }
         migrator.registerMigration("v2") { db in
             try db.alter(table: "program") { t in t.add(column: "steamAppID", .integer) }
+        }
+        migrator.registerMigration("v3") { db in
+            try db.create(table: "frameSession") { t in
+                t.primaryKey("id", .text)
+                t.column("programID", .text).notNull().indexed().references("program", onDelete: .cascade)
+                t.column("launchID", .integer).references("launch", onDelete: .setNull)
+                t.column("startedAt", .datetime).notNull()
+                t.column("endedAt", .datetime).notNull()
+                t.column("frameCount", .integer).notNull()
+                t.column("averageFPS", .double).notNull()
+                t.column("onePercentLow", .double)
+                t.column("tenthPercentLow", .double)
+                t.column("medianMs", .double).notNull()
+                t.column("engine", .text).notNull()
+                t.column("graphics", .text).notNull()
+                t.column("maxFrameRate", .integer)
+                t.column("windowWidth", .integer)
+                t.column("windowHeight", .integer)
+                t.column("displayHz", .integer)
+                t.column("label", .text).notNull().defaults(to: "")
+                t.column("isPinned", .boolean).notNull().defaults(to: false)
+            }
+        }
+        migrator.registerMigration("v4") { db in
+            try db.create(table: "saveLocation") { t in
+                t.primaryKey("id", .text)
+                t.column("programID", .text).notNull().indexed().references("program", onDelete: .cascade)
+                t.column("path", .text).notNull().collate(.nocase)
+                t.column("root", .text).notNull()
+                t.column("isOn", .boolean).notNull()
+                t.column("isAdded", .boolean).notNull()
+                t.uniqueKey(["programID", "path"])
+            }
         }
         return migrator
     }
@@ -257,6 +363,58 @@ public final class AppDatabase: Sendable {
             try LaunchRecord.filter(Column("programID") == programID && Column("firstWindowMs") != nil)
                 .order(Column("startedAt").desc).limit(limit).fetchAll($0).reversed()
         }
+    }
+
+    // MARK: - Frame sessions
+
+    public func save(_ session: FrameSessionRecord) throws {
+        try writer.write { try session.save($0) }
+    }
+
+    /// Newest first.
+    public func frameSessions(of programID: UUID) throws -> [FrameSessionRecord] {
+        try writer.read {
+            try FrameSessionRecord.filter(Column("programID") == programID).order(Column("startedAt").desc).fetchAll($0)
+        }
+    }
+
+    public func deleteFrameSession(_ id: UUID) throws {
+        try writer.write { _ = try FrameSessionRecord.deleteOne($0, key: id) }
+    }
+
+    /// Leaves the latest `count` sessions of a program besides the pinned ones; returns those that went.
+    public func trimFrameSessions(of programID: UUID, keeping count: Int) throws -> [UUID] {
+        try writer.write { db in
+            let old = try FrameSessionRecord.filter(Column("programID") == programID && Column("isPinned") == false)
+                .order(Column("startedAt").desc).fetchAll(db).dropFirst(count).map(\.id)
+            for id in old { try FrameSessionRecord.deleteOne(db, key: id) }
+            return old
+        }
+    }
+
+    // MARK: - Saves
+
+    public func save(_ location: SaveLocationRecord) throws {
+        try writer.write { try location.save($0) }
+    }
+
+    /// Adds those whose folder is not known yet; what the user chose for a known one stays. Returns the added.
+    public func insertNew(_ locations: [SaveLocationRecord]) throws -> [SaveLocationRecord] {
+        try writer.write { db in
+            try locations.filter { location in
+                let isKnown = try !SaveLocationRecord.filter(Column("programID") == location.programID && Column("path") == location.path).isEmpty(db)
+                if !isKnown { try location.insert(db) }
+                return !isKnown
+            }
+        }
+    }
+
+    public func saveLocations(of programID: UUID) throws -> [SaveLocationRecord] {
+        try writer.read { try SaveLocationRecord.filter(Column("programID") == programID).order(Column("path")).fetchAll($0) }
+    }
+
+    public func deleteSaveLocation(_ id: UUID) throws {
+        try writer.write { _ = try SaveLocationRecord.deleteOne($0, key: id) }
     }
 
     // MARK: - Benchmarks

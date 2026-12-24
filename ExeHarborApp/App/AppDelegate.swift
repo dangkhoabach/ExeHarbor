@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         ThemePreference.apply()
         StatusBarController.shared.start()
+        FrameRecorder.shared.start()
         Library.shared.start()
         AppExtension.allCases.forEach { $0.apply() }
         _ = AppUpdater.shared   // starts Sparkle's scheduled check (the controller is lazy)
@@ -18,6 +19,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// when ExeHarbor is their default app, or the Dock icon.
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls { Library.shared.open(url) }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        FrameRecorder.shared.finish()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

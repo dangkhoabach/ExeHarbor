@@ -45,9 +45,16 @@ struct ProgramsView: View {
             .pageBackground()
             .searchable(text: $search, placement: .toolbar, prompt: Text("Search programs"))
             .confirmsRemoval(of: $removing)
-            .navigationDestination(for: ProgramRecord.ID.self) { id in
-                if let program = library.programs.first(where: { $0.id == id }) {
-                    ProgramDetailView(program: program)
+            .navigationDestination(for: ProgramPage.self) { page in
+                switch page {
+                case .program(let id):
+                    if let program = library.programs.first(where: { $0.id == id }) { ProgramDetailView(program: program) }
+                case .frameSessions(let id):
+                    if let program = library.programs.first(where: { $0.id == id }) { FrameSessionsView(program: program) }
+                case .saves(let id):
+                    if let program = library.programs.first(where: { $0.id == id }) { SavesView(program: program) }
+                case .mods(let id):
+                    if let program = library.programs.first(where: { $0.id == id }) { ModsView(program: program) }
                 }
             }
             .navigationTitle(Text(verbatim: String(localized: "Programs", bundle: AppLocale.bundle)))
@@ -96,20 +103,20 @@ struct ProgramsView: View {
     }
 
     private func card(_ program: ProgramRecord) -> some View {
-        ProgramCard(program: program, isSelected: selected == program.id) { navigation.programPath.append(program.id) }
+        ProgramCard(program: program, isSelected: selected == program.id) { navigation.programPath.append(.program(program.id)) }
             .onTapGesture(count: 2) { library.runOrShow(program) }
             .simultaneousGesture(TapGesture().onEnded {
                 selected = program.id
                 gridFocused = true
             })
             .contextMenu {
-                ProgramMenu(program: program, removing: $removing) { navigation.programPath.append(program.id) }
+                ProgramMenu(program: program, removing: $removing) { navigation.programPath.append(.program(program.id)) }
             }
     }
 
     private func openSelected() -> KeyPress.Result {
         guard let selected, shown.contains(where: { $0.id == selected }) else { return .ignored }
-        navigation.programPath.append(selected)
+        navigation.programPath.append(.program(selected))
         return .handled
     }
 }
@@ -310,6 +317,7 @@ extension View {
                            presenting: removing.wrappedValue) { program in
             Button("Remove \(program.name) from Library", role: .destructive) { Library.shared.remove(program) }
         } message: { program in
+            if ModKeeper.shared.isDeployed(for: program) { Text("Its mods are taken out of the game first, and deleted.") }
             if program.steamAppID != nil {
                 Text("Its Mac shortcut and compiled shaders are removed. The game stays installed in Steam, and comes back here only if Steam installs it again.")
             } else {

@@ -14,6 +14,14 @@ enum AppSettings {
         UserDefaults.standard.object(forKey: keepServerKey) as? Int ?? 60
     }
 
+    static let saveBackupFolderKey = "saves.backupFolder"
+
+    /// In plain sight in the home folder by default: it needs no permission and stays when the app goes.
+    static var saveBackupFolder: URL {
+        UserDefaults.standard.string(forKey: saveBackupFolderKey).map { URL(fileURLWithPath: $0, isDirectory: true) }
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("ExeHarbor Backups", isDirectory: true)
+    }
+
     // The Performance Overlay.
     static let overlayPositionKey = "overlay.position"
     static let overlayIsRowKey = "overlay.isRow"

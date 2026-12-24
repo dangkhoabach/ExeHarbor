@@ -24,6 +24,8 @@ enum Palette {
     static let onAccent = color(light: 0x172204, dark: 0x172204)
     /// Text, icons and lines in the accent's colour, which in light is a dark green.
     static let accentText = color(light: 0x41660A, dark: 0xBEF264)
+    /// The second of two runs in a chart, told from `accentText` with any colour vision.
+    static let comparison = color(light: 0x7C3AED, dark: 0xA78BFA)
     static let accentSoft = color(light: 0xBEF264, dark: 0xBEF264, alpha: (0.2, 0.14))
     /// The chosen part of a segmented control, on which the system writes white in dark and dark text in light.
     static let segment = color(light: 0xD7F0AE, dark: 0x55692F)

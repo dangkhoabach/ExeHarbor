@@ -1,6 +1,13 @@
 import ExeHarborCore
 import Observation
 
+enum ProgramPage: Hashable {
+    case program(ProgramRecord.ID)
+    case frameSessions(ProgramRecord.ID)
+    case saves(ProgramRecord.ID)
+    case mods(ProgramRecord.ID)
+}
+
 /// Sidebar selection, shared between `ContentView` and whatever opens a page
 /// from outside the window: the menu items (Settings…) and the menu bar panel.
 @MainActor
@@ -13,8 +20,8 @@ final class AppNavigationState {
     /// closes it by itself only for a `List` sidebar.
     var sidebarSelection: SidebarSection? { didSet { programPath = [] } }
 
-    /// The program whose page is open on top of the library.
-    var programPath: [ProgramRecord.ID] = []
+    /// The pages open on top of the library: a program's, then one of its own.
+    var programPath: [ProgramPage] = []
 
     private init() {}
 }

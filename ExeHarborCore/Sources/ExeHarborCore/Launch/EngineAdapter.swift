@@ -31,7 +31,7 @@ public struct Mach9Adapter: EngineAdapter {
         // says so there and nowhere else (LogExplainer.showsNoExecuteCrash). The loader's: a DLL
         // that failed to initialize, which ends the process before its entry point
         // (LogExplainer.executablesWhereD3D9FailedToStart).
-        env["WINEDEBUG"] = "-all,err+virtual,err+module"
+        env["WINEDEBUG"] = "-all,err+virtual,err+module" + (plan.logsModules ? ",+loaddll" : "")
         // The Performance Overlay's frame rate: the HUD invisible, its frame times in the log.
         if plan.metalHUD { env.merge(FrameLog.environment) { _, new in new } }
         // Metal paces the frames; measured: 85 on a 170 Hz display gives 85 fps. DXMT expects a
@@ -80,6 +80,13 @@ public struct Mach9Adapter: EngineAdapter {
     /// code before every block fixes both; single blocks keep a race at 71-77 fps instead of 32-44.
     public static func writableCodeRules(_ programs: [String]) -> [String] {
         Set(programs).sorted().map { "exe=\($0);env=FEX_SMCCHECKS=full;env=FEX_MULTIBLOCK=0" }
+    }
+
+    /// The line of a compatdb rules file that has a program load these DLLs from its own folder
+    /// (ModStore.loaderDLLs) before the engine's of the same name. The engine does so by itself,
+    /// but not with one that names Microsoft as its maker, as some loaders do.
+    public static func nativeDLLRule(_ executable: String, _ dlls: [String]) -> String? {
+        dlls.isEmpty ? nil : "exe=\(executable);dll_overrides=\(Set(dlls).sorted().joined(separator: ","))=n,b"
     }
 
     /// The line of Steam's rules file with a Steam game's own settings, by its app id: Steam

@@ -46,6 +46,63 @@ enum ErrorText {
             case .noResult(let runtime):
                 return String(localized: "The \(runtime) run gave no result.", bundle: b)
             }
+        case let failure as SaveBackup.Failure:
+            switch failure {
+            case .incomplete(let path):
+                return String(localized: "The copy of \(path) does not have every file.", bundle: b)
+            case .unknownPlace(let path):
+                return String(localized: "\(path) cannot be found from this Mac.", bundle: b)
+            }
+        case let failure as SaveKeeper.Failure:
+            switch failure {
+            case .running(let name):
+                return String(localized: "Quit \(name) first: it would write over the restored saves.", bundle: b)
+            case .tooWide:
+                return String(localized: "Choose the game's own folder, not one that holds other things too.", bundle: b)
+            }
+        case let failure as ModKeeper.Failure:
+            switch failure {
+            case .running(let name):
+                return String(localized: "Quit \(name) first: its files cannot change while it runs.", bundle: b)
+            case .rival(let name):
+                return String(localized: "\(name) already loads mods through the same file. Turn it off first.", bundle: b)
+            case .outside:
+                return String(localized: "Choose a folder inside the game's folder.", bundle: b)
+            case .tooWide:
+                return String(localized: "Choose the mod's own folder, not one that holds other things too.", bundle: b)
+            }
+        case let failure as ModStore.Failure:
+            switch failure {
+            case .gameMissing:
+                return String(localized: "The game's folder is not there. If it is on another disk, connect it first.", bundle: b)
+            case .blocked(let path):
+                return String(localized: "\(path) in the game's folder leads somewhere else, so no mod is put there.", bundle: b)
+            }
+        case let failure as ModArchive.Failure:
+            switch failure {
+            case .password:
+                return String(localized: "The archive has a password. Unpack it yourself and add the folder.", bundle: b)
+            case .unreadable(let detail):
+                return String(localized: "The archive cannot be read. \(detail)", bundle: b)
+            case .unsafe(let name):
+                return String(localized: "The archive wants to write outside its own folder (\(name)), so nothing of it was used.", bundle: b)
+            case .empty:
+                return String(localized: "There are no files in it.", bundle: b)
+            }
+        case let failure as ModContents.Unsupported:
+            switch failure {
+            case .installerScript:
+                return String(localized: "It has an installer with choices of its own (FOMOD), which ExeHarbor cannot run.", bundle: b)
+            case .plugInOrder:
+                return String(localized: "It has plug-ins that need a set order (.esp, .esm, .esl), which ExeHarbor cannot give them.", bundle: b)
+            case .ownLauncher(let name):
+                return String(localized: "The game has to be started with its \(name) instead. Copy it into the game's folder and add that program to ExeHarbor.", bundle: b)
+            case .graphics(let name):
+                return String(localized: "It replaces the graphics with its \(name), which the engine needs to draw on the Mac.", bundle: b)
+            case .architecture(let name, let is64Bit):
+                return is64Bit ? String(localized: "\(name) is for 64-bit games, and this one is 32-bit. Look for the x86 version of the mod.", bundle: b)
+                    : String(localized: "\(name) is for 32-bit games, and this one is 64-bit. Look for the x64 version of the mod.", bundle: b)
+            }
         case let failure as URLError where Downloader.isConnectivity(failure) && failure.code != .cancelled:
             return String(localized: "The Mac is not connected to the internet, or the server cannot be reached. Try again once it is; a download continues where it stopped.", bundle: b)
         default:

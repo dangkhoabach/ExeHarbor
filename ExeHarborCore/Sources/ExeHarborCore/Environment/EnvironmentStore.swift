@@ -17,8 +17,12 @@ public struct StorageLayout: Sendable, Equatable {
     public var environments: URL { root.appendingPathComponent("Environments", isDirectory: true) }
     public var logs: URL { root.appendingPathComponent("Logs", isDirectory: true) }
     public var downloads: URL { root.appendingPathComponent("Downloads", isDirectory: true) }
+    public var frameSessions: URL { root.appendingPathComponent("Sessions", isDirectory: true) }
+    public var mods: URL { root.appendingPathComponent("Mods", isDirectory: true) }
     public var database: URL { root.appendingPathComponent("Library.sqlite") }
 
+    public func frameSessions(of program: UUID) -> URL { frameSessions.appendingPathComponent(program.uuidString, isDirectory: true) }
+    public func mods(of program: UUID) -> URL { mods.appendingPathComponent(program.uuidString, isDirectory: true) }
     public func environment(_ id: UUID) -> URL { environments.appendingPathComponent(id.uuidString, isDirectory: true) }
     public func template(for engine: EngineDescriptor) -> URL { templates.appendingPathComponent(engine.folderName, isDirectory: true) }
 

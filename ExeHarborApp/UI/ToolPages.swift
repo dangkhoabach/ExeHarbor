@@ -83,9 +83,18 @@ struct EnvironmentsView: View {
         .confirmsRemoval(of: $removing)
         .confirmationDialog(Text("Delete this environment?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             presenting: deleting) { env in
+            if !SaveKeeper.shared.gamesWithSaves(in: env.id, of: library.programs).isEmpty {
+                Button("Back Up Its Saves, Then Delete") { library.delete(environment: env, savesFirst: true) }
+            }
             Button("Delete \(env.displayName) and Its Programs", role: .destructive) { library.delete(environment: env) }
-        } message: { _ in
-            Text("Everything installed in it and its files on drive C: are removed. Files the programs saved in your Mac folders stay.")
+            Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
+        } message: { env in
+            let games = SaveKeeper.shared.gamesWithSaves(in: env.id, of: library.programs).map(\.name)
+            if games.isEmpty {
+                Text("Everything installed in it and its files on drive C: are removed. Files the programs saved in your Mac folders stay.")
+            } else {
+                Text("Everything installed in it and its files on drive C: are removed, with the saves of \(games.formatted(.list(type: .and).locale(AppLocale.selected.locale))). Files the programs saved in your Mac folders stay.")
+            }
         }
     }
 }
@@ -348,6 +357,7 @@ struct SettingsView: View {
     @AppStorage(AppSettings.sharesUserFoldersKey) private var sharesFolders = true
     @State private var autoUpdate = AppUpdater.automaticallyChecksForUpdates
     @State private var defaultAppMessage: String?
+    @State private var backupFolder = AppSettings.saveBackupFolder
 
     var body: some View {
         Form {
@@ -388,6 +398,17 @@ struct SettingsView: View {
                     if let defaultAppMessage { Text(verbatim: defaultAppMessage).foregroundStyle(Palette.mutedText) }
                 }
             }
+            Section("Saves of Games") {
+                LabeledContent("Backups go into") {
+                    HStack {
+                        Text(verbatim: (backupFolder.path as NSString).abbreviatingWithTildeInPath)
+                            .foregroundStyle(Palette.mutedText).lineLimit(1).truncationMode(.middle)
+                        Button("Change…", action: chooseBackupFolder)
+                    }
+                }
+                Text("A synced folder or another disk keeps them when this Mac is lost. Backups made before a change stay where they are.")
+                    .font(.caption).foregroundStyle(Palette.mutedText)
+            }
             Section("Privacy") {
                 Text("No account, no telemetry. ExeHarbor connects only to download the engine and components you ask for, from their publishers, and to check for its own updates.")
                     .foregroundStyle(Palette.mutedText)
@@ -395,6 +416,18 @@ struct SettingsView: View {
         }
         .pageForm()
         .navigationTitle(Text(verbatim: String(localized: "Settings", bundle: AppLocale.bundle)))
+    }
+
+    private func chooseBackupFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.directoryURL = backupFolder.deletingLastPathComponent()
+        panel.message = String(localized: "Choose a folder for the backups of saves", bundle: AppLocale.bundle)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        UserDefaults.standard.set(url.path, forKey: AppSettings.saveBackupFolderKey)
+        backupFolder = url
     }
 
     private func makeDefault() {

@@ -92,8 +92,7 @@ final class PerformanceOverlay {
         guard let gamePID, let sensors, let found = Self.largestWindow(of: gamePID) else { return panel.orderOut(nil) }
         let (window, layer) = found
         model.sample = sensors.sample()
-        frameRate?.read()
-        model.fps = frameRate?.fps
+        model.fps = currentFrameRate(of: gamePID)
         model.isRow = AppSettings.overlayIsRow
         model.opacity = AppSettings.overlayOpacity
         guard let content = panel.contentView else { return }
@@ -106,6 +105,14 @@ final class PerformanceOverlay {
                                   titleBar: fillsScreen ? 0 : Self.titleBar, mainHeight: NSScreen.screens.first?.frame.height ?? 0),
                        display: true)
         panel.orderFrontRegardless()
+    }
+
+    /// A game that ExeHarbor started is read by `FrameRecorder`; one started from the Dock, here.
+    private func currentFrameRate(of pid: pid_t) -> Double? {
+        guard !FrameRecorder.shared.reads(pid) else { return FrameRecorder.shared.rates[pid] }
+        frameRate?.read()
+        if let frameRate { FrameRateReader.cutBack(frameRate.log) }
+        return frameRate?.fps
     }
 
     /// Where the panel goes in a window whose bounds are in the top-left based space of the main
@@ -143,7 +150,7 @@ final class PerformanceOverlay {
     /// The process's largest window on screen and its level, at any level: a full-screen game that
     /// captures the display is far above the normal one. Owner, level and bounds of other apps'
     /// windows need no Screen Recording permission.
-    private static func largestWindow(of pid: pid_t) -> (CGRect, Int)? {
+    static func largestWindow(of pid: pid_t) -> (CGRect, Int)? {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         return windows.compactMap { window -> (CGRect, Int)? in
             guard window[kCGWindowOwnerPID as String] as? pid_t == pid, let layer = window[kCGWindowLayer as String] as? Int,

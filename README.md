@@ -80,12 +80,22 @@ Rosetta.
 - **Measures itself.** A Performance page runs 7-Zip's benchmark as the Mac build, as a Windows
   ARM64 program and as a Windows x64 program, and keeps how long each program takes to show its
   first window.
+- **Backs up a game's saves.** After a run ExeHarbor looks which folders of the Windows profile the
+  game wrote to, and lists them on the game's page. It copies them when you ask, or after every run
+  once you turn that on for the game, into plain folders in `~/ExeHarbor Backups` or a folder you
+  choose. Before a backup is put back, the saves of that moment go into a backup of their own.
 - **Extensions, off until you add them.** The first is the Performance Overlay: while a game
   that has it on is in front (every Steam game when Steam has it), one panel in a corner shows its
   frame rate and the processor, graphics, memory, chip temperature and fans, read on the Mac
   without administrator rights. The frame rate is the game's own: Apple's Metal HUD, made
   invisible, writes each frame's time to the program's log, where ExeHarbor reads it. The corner,
   a row or column layout and the opacity are set on the Extensions page, with a preview.
+  Each run's frame rate is kept on the game's page, with its average, 1% low and a chart, and two
+  runs can be compared or saved as CSV.
+  The second is the Mod Manager: it puts a mod (zip, 7z, rar or a folder) into the game's folder,
+  sets aside every file it replaces, and takes all of it out again. It knows files a game reads by
+  itself and mod loaders (BepInEx, MelonLoader, UE4SS, REFramework, ASI loaders), refuses a loader
+  built for the other architecture, and says whether the loader was loaded.
   Extensions come inside the app and its updates: code downloaded on its own could not be
   notarized without a Developer ID.
 - **English and Vietnamese,** light, dark or system appearance, a menu bar panel with what runs
@@ -158,9 +168,15 @@ GravityMark at 1600×900 in a window, against the Mac build on Metal (82.6 fps):
 - **A window from a process the program starts itself shows "wine" in the Dock,** not the
   program's name: the engine names those processes after its own loader. Inno Setup installers
   open their window that way, as do programs an installer opens on its last page.
+- **Mods that replace the graphics** (ReShade, DXVK and other `d3d11.dll` or `dxgi.dll` files), mods
+  with an installer of their own (FOMOD) and plug-ins that need a set order (`.esp`, `.esm`): the Mod
+  Manager says so and leaves the game as it is.
+- **Saves a game keeps in the Windows registry** are not in its backups. The frame rate is measured
+  only for what is drawn with Metal, which leaves out OpenGL.
 - A program runs with your user's rights. Wine is not a sandbox: run only what you trust.
 - When a program opens your Documents or Downloads, macOS asks for permission in that program's
-  name, as for any Mac app. ExeHarbor itself never reads those folders.
+  name, as for any Mac app. ExeHarbor itself reads there only what you point it at: a folder you
+  add for a game's saves, or the folder of a game you put mods into.
   So a program kept there is not checked for writable code: move it into its environment's
   drive C: first.
 

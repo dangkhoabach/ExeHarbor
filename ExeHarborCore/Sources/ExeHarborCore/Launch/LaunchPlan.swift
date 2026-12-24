@@ -50,6 +50,9 @@ public struct LaunchPlan: Sendable, Equatable {
     public var unrealD3D11 = false
     /// No-execute in a 32-bit process, which the engine keeps on (UserOverrides.noExecute).
     public var noExecute = true
+    /// Each module a process loads is a line in the log, which says whether a mod loader was
+    /// (ModStore.wasLoaded).
+    public var logsModules = false
     /// A file of compatdb rules the engine reads besides `WINE_COMPATDB`
     /// (`WINE_COMPATDB_FILE`), with rules for the processes the program starts (for Steam, its games).
     public var rulesFile: URL?
@@ -77,6 +80,8 @@ public struct UserOverrides: Sendable, Equatable, Codable {
     public var wined3dExecutables: [String: String]?
     /// The user was told about the game's anti-cheat and runs it anyway: not asked again.
     public var antiCheatAccepted: Bool?
+    /// Its saves are backed up each time it closes.
+    public var backsUpSaves: Bool?
 
     public init(graphics: GraphicsBackend? = nil, msync: Bool? = nil, cpuCount: Int? = nil,
                 metalHUD: Bool? = nil, arguments: [String]? = nil, maxFrameRate: Int? = nil, noExecute: Bool? = nil,

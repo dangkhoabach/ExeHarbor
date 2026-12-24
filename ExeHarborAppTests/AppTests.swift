@@ -6,6 +6,13 @@ import Testing
 @Suite("App")
 @MainActor
 struct AppTests {
+    /// For this process only: the app's own setting is the user's.
+    private func use(_ language: String) {
+        UserDefaults.standard.setVolatileDomain(["languagePreference": language], forName: UserDefaults.argumentDomain)
+    }
+
+    init() { use("en") }
+
     @Test func aboutReadsVersionAndReleaseDate() {
         let info = AboutInfo(info: ["CFBundleShortVersionString": "1.0.0", "CFBundleVersion": "1.0.0", "AppReleaseDate": "2026-11-28"])
         #expect(info.versionText == "1.0.0")
@@ -14,16 +21,13 @@ struct AppTests {
     }
 
     @Test func errorsReadInVietnamese() throws {
-        let defaults = UserDefaults.standard
-        let saved = defaults.string(forKey: "languagePreference")
-        defer { defaults.set(saved, forKey: "languagePreference") }
-        defaults.set("vi", forKey: "languagePreference")
+        use("vi")
         #expect(ErrorText.describe(EngineInstaller.Failure.notAppleSilicon) == "Engine chỉ chạy trên máy Mac dùng Apple silicon.")
         let space = ErrorText.describe(EngineInstaller.Failure.notEnoughSpace(needed: 2_000_000_000, available: 1_000_000_000))
         #expect(space.hasPrefix("Engine và môi trường Windows đầu tiên cần 2"))
         #expect(ErrorText.describe(ComponentInstaller.Failure.installerFailed("VC++", 5)) == "VC++ không cài được (mã 5).")
         #expect(ErrorText.describe(URLError(.notConnectedToInternet)).hasPrefix("Máy Mac chưa kết nối internet"))
-        defaults.set("en", forKey: "languagePreference")
+        use("en")
         #expect(ErrorText.describe(Downloader.Failure.http(404)) == "The server answered 404.")
     }
 
@@ -38,6 +42,11 @@ struct AppTests {
         #expect(try !CompatDatabase(json: Data(contentsOf: rules)).rules.isEmpty)
         let launcher = try #require(Bundle.main.url(forResource: "ExeHarborLauncher", withExtension: nil))
         #expect(FileManager.default.isExecutableFile(atPath: launcher.path))
+    }
+
+    @Test func theTestsLeaveTheRealLibraryAlone() {
+        #expect(Library.shared.storage != .standard && Library.shared.programs.isEmpty)
+        #expect(Library.shared.database != nil)
     }
 
     @Test func newEnvironmentDefaults() {
@@ -121,7 +130,7 @@ struct AppTests {
         let navigation = AppNavigationState.shared
         defer { navigation.sidebarSelection = nil }
         for section in [SidebarSection.performance, .programs, .programs] {
-            navigation.programPath = [UUID()]
+            navigation.programPath = [.program(UUID())]
             navigation.sidebarSelection = section
             #expect(navigation.programPath.isEmpty)
         }
@@ -161,6 +170,306 @@ struct AppTests {
         let log = Library.ProgramLog(file: file)
         #expect(log.text == "one\n0264:fixme:powershell:wmain stub.\n")
         #expect(log.findings == [.usesPowerShell])
+    }
+
+    // MARK: - Frame rate
+
+    private func recorder() throws -> (FrameRecorder, AppDatabase, ProgramRecord, StorageLayout) {
+        let storage = StorageLayout(root: FileManager.default.temporaryDirectory.appendingPathComponent("sessions-\(UUID().uuidString)"))
+        try FileManager.default.createDirectory(at: storage.logs, withIntermediateDirectories: true)
+        let database = try AppDatabase()
+        let environment = EnvironmentRecord(name: "Default", engine: "e", isDefault: true)
+        try database.save(environment)
+        let game = ProgramRecord(environmentID: environment.id, name: "Game", executablePath: "/x/Game.exe")
+        try database.save(game)
+        return (FrameRecorder(database: database, storage: storage), database, game, storage)
+    }
+
+    /// `seconds` lines of the HUD, each with 50 frames of 20 ms, from `second` on.
+    private func write(_ seconds: Int, from second: Int = 0, pid: Int = 7, to log: URL) throws {
+        if !FileManager.default.fileExists(atPath: log.path) { FileManager.default.createFile(atPath: log.path, contents: nil) }
+        let handle = try FileHandle(forWritingTo: log)
+        defer { try? handle.close() }
+        try handle.seekToEnd()
+        for s in second..<(second + seconds) {
+            try handle.write(contentsOf: Data(("2026-12-24 10:\(String(format: "%02d:%02d", s / 60, s % 60)).000 wine[\(pid):9] \(FrameLog.marker)\(s * 50),1.00,2.00,"
+                + String(repeating: "20.00,3.00,", count: 50) + "\n").utf8))
+        }
+    }
+
+    @Test func aSessionIsKeptFromStartToEnd() async throws {
+        let (recorder, database, game, storage) = try recorder()
+        defer { try? FileManager.default.removeItem(at: storage.root) }
+        let log = storage.logs.appendingPathComponent("game.log"), start = Date(timeIntervalSince1970: 1_790_000_000)
+        try write(1, to: log)   // from before this run
+        func source(_ launch: Int64, pid: pid_t) -> FrameRecorder.Source { .init(launchID: launch, programID: game.id, pid: pid, log: log, maxFrameRate: 60) }
+        let launch = try #require(try database.insert(LaunchRecord(programID: game.id, startedAt: start)).id)
+        let window = { (_: pid_t) in FrameRecorder.Window(width: 1280, height: 720, displayHz: 120) }
+        recorder.update([source(launch, pid: 7)], at: start, window: window)
+        for second in 0..<8 {
+            try write(1, from: second, to: log)
+            recorder.update([source(launch, pid: 7)], at: start.addingTimeInterval(Double(second + 1)), window: window)
+        }
+        #expect(recorder.rates == [7: 50] && recorder.reads(7))
+        // Its launcher gives way to the game: the same run in another process. What the first wrote last still counts.
+        try write(1, from: 8, to: log)
+        recorder.update([source(launch, pid: 8)], at: start.addingTimeInterval(9), window: window)
+        try write(6, from: 9, pid: 8, to: log)
+        recorder.update([], at: start.addingTimeInterval(16), window: window)
+        await recorder.storing?.value
+        let session = try #require(try database.frameSessions(of: game.id).first)
+        #expect(session.frameCount == 15 * 50 && session.averageFPS == 50 && session.onePercentLow == nil)
+        #expect(session.launchID == launch && session.windowWidth == 1280 && session.displayHz == 120 && session.maxFrameRate == 60)
+        #expect(session.endedAt.timeIntervalSince(session.startedAt) == 15)
+        #expect(try await recorder.timeline(of: session).intervals.count == 750)
+        #expect(recorder.revision == 1 && recorder.rates.isEmpty)
+        // Nine seconds, or a run that draws nothing, leave nothing.
+        recorder.update([source(launch, pid: 9)], at: start, window: window)
+        try write(9, from: 20, pid: 9, to: log)
+        recorder.update([], at: start.addingTimeInterval(9), window: window)
+        await recorder.storing?.value
+        #expect(try database.frameSessions(of: game.id).count == 1)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: storage.frameSessions(of: game.id).path).count == 1)
+    }
+
+    @Test func theOldestUnpinnedSessionGoesFirst() async throws {
+        let (recorder, database, game, storage) = try recorder()
+        defer { try? FileManager.default.removeItem(at: storage.root) }
+        let log = storage.logs.appendingPathComponent("game.log"), start = Date(timeIntervalSince1970: 1_790_000_000)
+        try write(0, to: log)
+        for run in 0..<(FrameRecorder.kept + 2) {
+            let launch = try #require(try database.insert(LaunchRecord(programID: game.id)).id)
+            let at = start.addingTimeInterval(Double(run) * 100)
+            recorder.update([.init(launchID: launch, programID: game.id, pid: 7, log: log)], at: at, window: { _ in nil })
+            try write(12, from: run * 20, to: log)
+            recorder.update([], at: at.addingTimeInterval(12), window: { _ in nil })
+            await recorder.storing?.value
+            if run == 0 {
+                var first = try #require(try database.frameSessions(of: game.id).first)
+                first.isPinned = true
+                recorder.save(first)
+            }
+        }
+        let sessions = try database.frameSessions(of: game.id)
+        #expect(sessions.count == FrameRecorder.kept + 1 && sessions.last?.isPinned == true)
+        #expect(sessions.dropLast().last?.startedAt == start.addingTimeInterval(212))   // the second run went, the third stayed
+        #expect(try FileManager.default.contentsOfDirectory(atPath: storage.frameSessions(of: game.id).path).count == sessions.count)
+    }
+
+    private func session(_ milliseconds: Float, frames: Int = 1000) throws -> FrameSessionRecord {
+        let start = Date(timeIntervalSince1970: 1_790_000_000)
+        return FrameSessionRecord(programID: UUID(), launchID: nil, startedAt: start, endedAt: start.addingTimeInterval(65),
+                                  statistics: try #require(FrameStatistics(intervals: [Float](repeating: milliseconds, count: frames))),
+                                  engine: "e", graphics: "direct3D11", maxFrameRate: 60, windowWidth: 1280, windowHeight: 720, displayHz: 120)
+    }
+
+    @Test func theFrameRateCardSaysHowToTurnItOn() throws {
+        #expect(FrameRateCardState.of(isAdded: false, isOn: false, sessions: []) == .addExtension)
+        #expect(FrameRateCardState.of(isAdded: false, isOn: true, sessions: []) == .addExtension)
+        #expect(FrameRateCardState.of(isAdded: true, isOn: false, sessions: []) == .turnOn)
+        #expect(FrameRateCardState.of(isAdded: true, isOn: true, sessions: []) == .play)
+        // What was kept stays in sight when it is turned off again.
+        let kept = try session(10)
+        #expect(FrameRateCardState.of(isAdded: false, isOn: false, sessions: [kept]) == .latest(kept))
+    }
+
+    @Test func comparingTwoSessionsGivesTheirDifference() throws {
+        let en = Locale(identifier: "en"), a = try session(20), b = try session(16)
+        let figures = FrameFigure.all(a, nil, b, nil, en)
+        #expect(figures[0].first == "50.0 fps" && figures[0].second == "62.5 fps" && figures[0].difference == "+25%")
+        #expect(figures[1].difference == "+25%")
+        #expect(figures[2].first == "–" && figures[2].second == nil && figures[2].difference == nil)   // too few frames
+        #expect(figures[3].first == "20.0 ms" && figures[3].difference == "-20%")
+        #expect(FrameFigure.all(a, nil, a, nil, en)[0].difference == "0%")
+        #expect(FrameFigure.all(a, nil, nil, nil, Locale(identifier: "vi"))[0].first == "50,0 fps")
+        #expect(FrameFigure.conditions(a, en).hasSuffix("1 min, 5 sec · 1280×720 · 120 Hz · limit 60 fps · Direct3D 11"))
+    }
+
+    @Test func oneHitchDoesNotFlattenTheChart() {
+        let steady = FrameTimeline.Column(fastest: 10, slowest: 20, average: 16)
+        var columns = [FrameTimeline.Column?](repeating: steady, count: 200)
+        columns[50] = .init(fastest: 10, slowest: 900, average: 120)
+        columns[51] = nil
+        #expect(abs(FrameTimesChart.top([columns]) - 23) < 0.01)
+        #expect(FrameTimesChart.top([[nil]]) == 1)
+    }
+
+    /// A library of one environment with a game in it, and what keeps its saves.
+    private func keeper(isRunning: @escaping (ProgramRecord) -> Bool = { _ in false }) throws -> (SaveKeeper, AppDatabase, ProgramRecord, root: URL, prefix: URL) {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("saves-\(UUID().uuidString)"), prefix = root.appendingPathComponent("prefix")
+        let folder = prefix.appendingPathComponent("drive_c/Games/Game")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let database = try AppDatabase(), environment = EnvironmentRecord(name: "Default", engine: "e", isDefault: true)
+        try database.save(environment)
+        let game = ProgramRecord(environmentID: environment.id, name: "Game", executablePath: folder.appendingPathComponent("Game.exe").path, graphics: "direct3D11")
+        try database.save(game)
+        let keeper = SaveKeeper(database: database, store: { SaveBackupStore(root: root.appendingPathComponent("backups"), app: "1.0") },
+                                prefix: { _ in prefix }, isRunning: isRunning)
+        return (keeper, database, game, root, prefix)
+    }
+
+    private func save(_ text: String, in folder: String, _ prefix: URL) throws {
+        let url = prefix.appendingPathComponent("drive_c/\(folder)")
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: url.appendingPathComponent("1.sav"))
+    }
+
+    @Test func savesAreOfferedOnlyForGames() {
+        func program(_ graphics: String, steam: Int? = nil, file: String = "a.exe", company: String? = nil) -> ProgramRecord {
+            ProgramRecord(environmentID: UUID(), name: "a", executablePath: "/x/\(file)", company: company, graphics: graphics, steamAppID: steam)
+        }
+        #expect(program("direct3D11").isGame && program("", steam: 42).isGame)
+        #expect(!program("").isGame && !program("direct2D").isGame)
+        #expect(!program("direct3D11", file: "steam.exe", company: "Valve Corporation").isGame)
+    }
+
+    @Test func aRunNamesItsFoldersAndIsBackedUpWhenAskedTo() async throws {
+        var (keeper, database, game, root, prefix) = try keeper()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let start = Date()
+        try save("one", in: "users/me/AppData/Local/Game", prefix)
+        try save("cache", in: "Games/Game/data", prefix)
+        await keeper.look(game, steam: nil, from: start, to: Date())
+        #expect(keeper.locations(of: game).map(\.isOn) == [false, true])   // the game's own folder waits for the user
+        #expect(keeper.locations(of: game).map(\.root) == [.game, .local])
+        #expect(await keeper.backups(of: game).isEmpty)   // off until it is turned on
+        game.overrides.backsUpSaves = true
+        try database.save(game)
+        await keeper.look(game, steam: nil, from: start, to: Date())
+        await keeper.look(game, steam: nil, from: start, to: Date())
+        let backups = await keeper.backups(of: game)
+        #expect(backups.map(\.info.kind) == [.automatic] && backups.first?.bytes == 3)
+    }
+
+    @Test func aGameInDocumentsIsNotLookedThroughUnasked() {
+        let home = FileManager.default.homeDirectoryForCurrentUser, prefix = URL(fileURLWithPath: "/x/prefix")
+        func searched(_ path: String) -> String? {
+            SaveKeeper.searchedFolder(of: ProgramRecord(environmentID: UUID(), name: "Game", executablePath: home.path + path, graphics: "direct3D11"), prefix: prefix)?.path
+        }
+        for folder in ["Documents", "Downloads", "Desktop"] { #expect(searched("/\(folder)/Game/Game.exe") == nil) }
+        #expect(searched("/Games/Game/Game.exe") == home.path + "/Games/Game")
+    }
+
+    @Test func restoreIsRefusedWhileTheGameRuns() async throws {
+        var runs = false
+        let (keeper, _, game, root, prefix) = try keeper { _ in runs }
+        defer { try? FileManager.default.removeItem(at: root) }
+        try save("one", in: "users/me/AppData/Local/Game", prefix)
+        try keeper.add(prefix.appendingPathComponent("drive_c/users/me/AppData/Local/Game"), to: game)
+        let backup = try #require(try await keeper.backUp(game))
+        try save("two", in: "users/me/AppData/Local/Game", prefix)
+        let file = prefix.appendingPathComponent("drive_c/users/me/AppData/Local/Game/1.sav")
+        runs = true
+        await #expect(throws: SaveKeeper.Failure.running("Game")) { try await keeper.restore(backup, of: game) }
+        #expect(try String(contentsOf: file, encoding: .utf8) == "two")
+        runs = false
+        try await keeper.restore(backup, of: game)
+        #expect(try String(contentsOf: file, encoding: .utf8) == "one")
+        #expect(await keeper.backups(of: game).map(\.info.kind).contains(.beforeRestore))
+    }
+
+    @Test func deletingAnEnvironmentAsksAboutItsSaves() throws {
+        let (keeper, _, game, root, prefix) = try keeper()
+        defer { try? FileManager.default.removeItem(at: root) }
+        #expect(keeper.gamesWithSaves(in: game.environmentID, of: [game]).isEmpty)
+        // A folder of the Mac's stays without the environment.
+        try keeper.add(root.appendingPathComponent("elsewhere"), to: game)
+        #expect(keeper.gamesWithSaves(in: game.environmentID, of: [game]).isEmpty)
+        try keeper.add(prefix.appendingPathComponent("drive_c/users/me/Saved Games/Game"), to: game)
+        #expect(keeper.gamesWithSaves(in: game.environmentID, of: [game]).map(\.id) == [game.id])
+        #expect(keeper.gamesWithSaves(in: UUID(), of: [game]).isEmpty)
+    }
+
+    @Test func aFolderThatHoldsMoreThanTheGameIsRefused() throws {
+        let (keeper, _, game, root, prefix) = try keeper()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try save("one", in: "users/me/AppData/Local/Game", prefix)
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        for folder in [prefix, prefix.appendingPathComponent("drive_c"), prefix.appendingPathComponent("drive_c/users/me/AppData"),
+                       home, home.appendingPathComponent("Documents"), URL(fileURLWithPath: "/"), root.appendingPathComponent("backups")] {
+            #expect(throws: SaveKeeper.Failure.tooWide, "\(folder.path)") { try keeper.add(folder, to: game) }
+        }
+        #expect(SaveKeeper.gameFolder(of: game, prefix: prefix)?.lastPathComponent == "Game")
+        #expect(keeper.locations(of: game).isEmpty)
+    }
+
+    // MARK: - Mods
+
+    /// A game in a folder of its own, and what keeps its mods.
+    private func mods(isRunning: @escaping (ProgramRecord) -> Bool = { _ in false }, changed: @escaping (ProgramRecord) -> Void = { _ in })
+        throws -> (ModKeeper, ProgramRecord, root: URL) {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("mods-\(UUID().uuidString)")
+        for (path, text) in ["Game/Game.exe": "", "Game/Data/one.txt": "one", "in/Data/one.txt": "mod", "in/Data/two.txt": "mod"] {
+            let url = root.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: url)
+        }
+        let game = ProgramRecord(environmentID: UUID(), name: "Game", executablePath: root.appendingPathComponent("Game/Game.exe").path, graphics: "direct3D11")
+        return (ModKeeper(folder: { root.appendingPathComponent("Mods/\($0.id)") }, prefix: { _ in root.appendingPathComponent("prefix") }, isRunning: isRunning, changed: changed), game, root)
+    }
+
+    private func add(_ keeper: ModKeeper, _ game: ProgramRecord, _ root: URL) async throws {
+        await keeper.unpack([root.appendingPathComponent("in")], for: game)
+        let question = try #require(keeper.questions.first)
+        #expect(question.target == "" && question.replaced == 1 && question.needs == nil)
+        try keeper.accept(question, of: game)
+    }
+
+    @Test func aModIsAskedAboutThenAddedAndTakenOut() async throws {
+        var changes = 0
+        let (keeper, game, root) = try mods { _ in false } changed: { _ in changes += 1 }
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("Game/Data/one.txt")
+        await keeper.unpack([root.appendingPathComponent("in")], for: game)
+        #expect(try String(contentsOf: file, encoding: .utf8) == "one" && !keeper.isDeployed(for: game))
+        keeper.refuse(try #require(keeper.questions.first), of: game)
+        #expect(keeper.questions.isEmpty)
+        try await add(keeper, game, root)
+        #expect(try String(contentsOf: file, encoding: .utf8) == "mod")
+        #expect(keeper.deployed(of: [game]).map(\.id) == [game.id] && changes == 1)
+        #expect(await keeper.overview(of: game, lastRun: nil, log: nil).mods.map(\.name) == ["in"])
+        // Out of the library: the game as it was, and nothing left here.
+        try keeper.clear(game)
+        #expect(try String(contentsOf: file, encoding: .utf8) == "one")
+        #expect(!FileManager.default.fileExists(atPath: root.path + "/Game/Data/two.txt") && !FileManager.default.fileExists(atPath: root.path + "/Mods/\(game.id)"))
+    }
+
+    @Test func modsStayAsTheyAreWhileTheGameRuns() async throws {
+        var runs = false
+        let (keeper, game, root) = try mods { _ in runs }
+        defer { try? FileManager.default.removeItem(at: root) }
+        try await add(keeper, game, root)
+        let mod = try #require(await keeper.overview(of: game, lastRun: nil, log: nil).mods.first)
+        runs = true
+        #expect(throws: ModKeeper.Failure.running("Game")) { try keeper.turn(mod, on: false, of: game) }
+        #expect(throws: ModKeeper.Failure.running("Game")) { try keeper.clear(game) }
+        #expect(keeper.isDeployed(for: game))
+        runs = false
+        try keeper.turn(mod, on: false, of: game)
+        #expect(!keeper.isDeployed(for: game))
+    }
+
+    @Test func aFolderThatHoldsMoreThanAModIsNotCopied() async throws {
+        let (keeper, game, root) = try mods()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        // The folder around the game last: it exists, and would be copied.
+        for folder in [home, home.appendingPathComponent("Documents"), root.appendingPathComponent("Game"), root] {
+            await keeper.unpack([folder], for: game)
+            #expect(keeper.questions.isEmpty, "\(folder.path)")
+        }
+        #expect(!FileManager.default.fileExists(atPath: root.path + "/Mods"))
+        Library.shared.errorMessage = nil
+    }
+
+    @Test func theFolderForAModIsInTheGame() async throws {
+        let (keeper, game, root) = try mods()
+        defer { try? FileManager.default.removeItem(at: root) }
+        await keeper.unpack([root.appendingPathComponent("in")], for: game)
+        #expect(throws: ModKeeper.Failure.outside) { try keeper.ask(try #require(keeper.questions.first), of: game, folder: root) }
+        try keeper.ask(try #require(keeper.questions.first), of: game, folder: root.appendingPathComponent("Game/Data"))
+        let question = try #require(keeper.questions.first)
+        #expect(question.target == "Data" && question.replaced == 0 && keeper.questions.count == 1)
     }
 
     @Test func waterMovesOnlyInFrontAndWithMotionAllowed() {

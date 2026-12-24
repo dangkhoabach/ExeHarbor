@@ -1,6 +1,76 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ already loads mods through the same file. Turn it off first." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ đã nạp mod qua đúng tệp đó. Hãy tắt nó trước."
+          }
+        }
+      }
+    },
+    "%@ cannot be found from this Mac." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không tìm thấy %@ trên máy Mac này."
+          }
+        }
+      }
+    },
+    "%@ in the game's folder leads somewhere else, so no mod is put there." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ trong thư mục game dẫn tới nơi khác, nên không đặt mod vào đó."
+          }
+        }
+      }
+    },
+    "%@ is for 32-bit games, and this one is 64-bit. Look for the x64 version of the mod." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ dành cho game 32-bit, còn game này là 64-bit. Hãy tìm bản x64 của mod."
+          }
+        }
+      }
+    },
+    "%@ is for 64-bit games, and this one is 32-bit. Look for the x86 version of the mod." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ dành cho game 64-bit, còn game này là 32-bit. Hãy tìm bản x86 của mod."
+          }
+        }
+      }
+    },
+    "%@ stays in the library, because its mods are still in the game. %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vẫn ở trong thư viện, vì mod của nó còn trong game. %@"
+          }
+        }
+      }
+    },
+    "%@ was not added. %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa thêm được %@. %@"
+          }
+        }
+      }
+    },
     "%@ · %@" : {
       "localizations" : {
         "vi" : {
@@ -111,12 +181,1472 @@
         }
       }
     },
+    "%@: %@ fps, slowest frame %lld ms" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ fps, khung chậm nhất %3$lld ms"
+          }
+        }
+      }
+    },
     "%lld running" : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld đang chạy"
+          }
+        }
+      }
+    },
+    "0.1% low" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0,1% thấp"
+          }
+        }
+      }
+    },
+    "1% low" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1% thấp"
+          }
+        }
+      }
+    },
+    "1%% low %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1%% thấp %@"
+          }
+        }
+      }
+    },
+    "A synced folder or another disk keeps them when this Mac is lost. Backups made before a change stay where they are." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đặt ở thư mục có đồng bộ hoặc ổ khác thì save vẫn còn khi mất máy Mac này. Các bản sao lưu làm trước khi đổi vẫn nằm ở chỗ cũ."
+          }
+        }
+      }
+    },
+    "Add %@?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm %@?"
+          }
+        }
+      }
+    },
+    "Add Folder…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm thư mục…"
+          }
+        }
+      }
+    },
+    "Add mods on a game's page, as zip, 7z or rar. ExeHarbor writes only their files into the game's folder and sets aside each file they replace. A mod is code from somebody else and runs with everything the game may do: add only ones you trust, and none in a game with anti-cheat. Mods that replace the graphics, come with an installer of their own or need a set order are not supported." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm mod ở trang của game, dạng zip, 7z hoặc rar. ExeHarbor chỉ ghi tệp của mod vào thư mục game và cất riêng từng tệp bị thay. Mod là mã của người khác và chạy với mọi quyền mà game có: chỉ thêm mod bạn tin, và đừng thêm vào game có phần mềm chống gian lận. Không hỗ trợ mod thay phần đồ hoạ, mod có trình cài riêng hoặc mod cần xếp thứ tự nạp."
+          }
+        }
+      }
+    },
+    "Add Mod…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm mod…"
+          }
+        }
+      }
+    },
+    "After a run" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sau khi chơi"
+          }
+        }
+      }
+    },
+    "All Mods" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tất cả mod"
+          }
+        }
+      }
+    },
+    "All Runs" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mọi lần chơi"
+          }
+        }
+      }
+    },
+    "Average" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trung bình"
+          }
+        }
+      }
+    },
+    "average fps" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fps trung bình"
+          }
+        }
+      }
+    },
+    "Back up %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sao lưu %@"
+          }
+        }
+      }
+    },
+    "Back up after each run" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sao lưu sau mỗi lần chơi"
+          }
+        }
+      }
+    },
+    "Back Up Its Saves, Then Delete" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sao lưu save rồi xoá"
+          }
+        }
+      }
+    },
+    "Back Up Now" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sao lưu ngay"
+          }
+        }
+      }
+    },
+    "Backups" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản sao lưu"
+          }
+        }
+      }
+    },
+    "Backups go into" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nơi cất bản sao lưu"
+          }
+        }
+      }
+    },
+    "Before restore" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trước khi khôi phục"
+          }
+        }
+      }
+    },
+    "Change…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thay đổi…"
+          }
+        }
+      }
+    },
+    "Choose a folder for the backups of saves" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn thư mục để cất các bản sao lưu save"
+          }
+        }
+      }
+    },
+    "Choose a folder inside the game's folder." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy chọn một thư mục nằm trong thư mục game."
+          }
+        }
+      }
+    },
+    "Choose Folder…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn thư mục…"
+          }
+        }
+      }
+    },
+    "Choose mods: archives, or folders already unpacked" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn mod: tệp nén, hoặc thư mục đã giải nén"
+          }
+        }
+      }
+    },
+    "Choose the folder in the game for the files of %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn thư mục trong game để đặt tệp của %@"
+          }
+        }
+      }
+    },
+    "Choose the folder this game saves in" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn thư mục mà game này lưu save"
+          }
+        }
+      }
+    },
+    "Choose the game's own folder, not one that holds other things too." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy chọn thư mục riêng của game, đừng chọn thư mục chứa cả những thứ khác."
+          }
+        }
+      }
+    },
+    "Choose the mod's own folder, not one that holds other things too." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy chọn đúng thư mục của mod, không phải thư mục chứa cả những thứ khác."
+          }
+        }
+      }
+    },
+    "Compare" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So sánh"
+          }
+        }
+      }
+    },
+    "Copying…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang chép…"
+          }
+        }
+      }
+    },
+    "Delete %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xoá %@"
+          }
+        }
+      }
+    },
+    "Delete Backup" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xoá bản sao lưu"
+          }
+        }
+      }
+    },
+    "Delete Run" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xoá lần chơi"
+          }
+        }
+      }
+    },
+    "Delete this backup?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xoá bản sao lưu này?"
+          }
+        }
+      }
+    },
+    "Delete this mod?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xoá mod này?"
+          }
+        }
+      }
+    },
+    "Delete this run?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xoá lần chơi này?"
+          }
+        }
+      }
+    },
+    "Details" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chi tiết"
+          }
+        }
+      }
+    },
+    "Difference" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chênh lệch"
+          }
+        }
+      }
+    },
+    "Drop a mod here, as zip, 7z, rar or a folder. ExeHarbor puts its files into the game and can take them out again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thả mod vào đây, dạng zip, 7z, rar hoặc thư mục. ExeHarbor đặt tệp của mod vào game và gỡ ra lại được."
+          }
+        }
+      }
+    },
+    "Drop mods here, as zip, 7z, rar or a folder. Add the mod loader first if a mod needs one." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thả mod vào đây, dạng zip, 7z, rar hoặc thư mục. Nếu mod cần trình nạp, hãy thêm trình nạp trước."
+          }
+        }
+      }
+    },
+    "Everything installed in it and its files on drive C: are removed, with the saves of %@. Files the programs saved in your Mac folders stay." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mọi thứ đã cài trong đó và các tệp trên ổ C: của nó sẽ bị xoá, kể cả save của %@. Tệp mà chương trình lưu trong các thư mục của máy Mac vẫn còn."
+          }
+        }
+      }
+    },
+    "ExeHarbor found where this game keeps its saves." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ExeHarbor đã tìm thấy nơi game này lưu save."
+          }
+        }
+      }
+    },
+    "Export CSV…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xuất CSV…"
+          }
+        }
+      }
+    },
+    "Files it puts into %@: %lld." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Số tệp đặt vào %@: %lld."
+          }
+        }
+      }
+    },
+    "Files of the game it replaces: %lld. They are set aside and come back when the mod goes." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Số tệp của game bị thay: %lld. Chúng được cất riêng và trở lại khi gỡ mod."
+          }
+        }
+      }
+    },
+    "files replaced by a later mod: %lld" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "số tệp bị mod sau thay: %lld"
+          }
+        }
+      }
+    },
+    "Folders and Backups" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thư mục và bản sao lưu"
+          }
+        }
+      }
+    },
+    "For %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dùng với %@"
+          }
+        }
+      }
+    },
+    "Frame rate" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tốc độ khung hình"
+          }
+        }
+      }
+    },
+    "Frame rate of %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tốc độ khung hình của %@"
+          }
+        }
+      }
+    },
+    "Frame times come from the Metal HUD in the game's log, so only games that draw with Metal have them. 99%% of the frames of a run were faster than its 1%% low, 99.9%% faster than its 0.1%% low. The latest %lld runs are kept, and the pinned ones." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thời gian khung hình lấy từ Metal HUD trong log của game, nên chỉ game vẽ bằng Metal mới có. 99%% số khung hình của một lần chơi nhanh hơn mức 1%% thấp, 99,9%% nhanh hơn mức 0,1%% thấp. ExeHarbor giữ %lld lần chơi gần nhất và những lần được ghim."
+          }
+        }
+      }
+    },
+    "Frames twice as slow as that" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khung hình chậm gấp đôi mức đó"
+          }
+        }
+      }
+    },
+    "Half of the frames took less than" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một nửa số khung hình nhanh hơn"
+          }
+        }
+      }
+    },
+    "in %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "trong %@"
+          }
+        }
+      }
+    },
+    "in the game's folder" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "trong thư mục game"
+          }
+        }
+      }
+    },
+    "in the game's own folder, may be a cache" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nằm trong thư mục của game, có thể là cache"
+          }
+        }
+      }
+    },
+    "In the game: %lld of %lld" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang có trong game: %lld trên %lld"
+          }
+        }
+      }
+    },
+    "In this order" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theo thứ tự này"
+          }
+        }
+      }
+    },
+    "It has an installer with choices of its own (FOMOD), which ExeHarbor cannot run." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mod này có trình cài với các lựa chọn riêng (FOMOD), ExeHarbor không chạy được."
+          }
+        }
+      }
+    },
+    "It has plug-ins that need a set order (.esp, .esm, .esl), which ExeHarbor cannot give them." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mod này có plug-in cần xếp thứ tự nạp (.esp, .esm, .esl), ExeHarbor chưa làm được việc đó."
+          }
+        }
+      }
+    },
+    "It needs %@, which the game does not have. Add that too." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mod này cần %@ mà game chưa có. Hãy thêm cả trình nạp đó."
+          }
+        }
+      }
+    },
+    "It replaces the graphics with its %@, which the engine needs to draw on the Mac." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mod này thay phần đồ hoạ bằng %@ của nó, mà engine cần phần đó để vẽ hình trên Mac."
+          }
+        }
+      }
+    },
+    "It runs with everything the game may do. Add it only if you trust where it came from." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mod này chạy với mọi quyền mà game có. Chỉ thêm khi bạn tin nơi bạn tải nó về."
+          }
+        }
+      }
+    },
+    "Its files are taken out of the game, and ExeHarbor's copy is deleted." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp của mod được gỡ khỏi game, và bản trong ExeHarbor bị xoá."
+          }
+        }
+      }
+    },
+    "Its files do not show where they go. Choose the folder in the game, as the mod's page says." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không biết được tệp của mod phải đặt ở đâu. Hãy chọn thư mục trong game theo hướng dẫn ở trang của mod."
+          }
+        }
+      }
+    },
+    "Its frame times are deleted from this Mac." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thời gian khung hình của lần này bị xoá khỏi máy Mac."
+          }
+        }
+      }
+    },
+    "Its mods are taken out of the game first, and deleted." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mod của nó được gỡ khỏi game trước, rồi bị xoá."
+          }
+        }
+      }
+    },
+    "large for saves" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lớn bất thường so với save"
+          }
+        }
+      }
+    },
+    "Last backup: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sao lưu gần nhất: %@"
+          }
+        }
+      }
+    },
+    "Length" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thời lượng"
+          }
+        }
+      }
+    },
+    "limit %lld fps" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "giới hạn %lld fps"
+          }
+        }
+      }
+    },
+    "Made by you" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bạn tự làm"
+          }
+        }
+      }
+    },
+    "Mod loader: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trình nạp mod: %@"
+          }
+        }
+      }
+    },
+    "Mod Manager" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quản lý mod"
+          }
+        }
+      }
+    },
+    "Mods" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mod"
+          }
+        }
+      }
+    },
+    "Mods of %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mod của %@"
+          }
+        }
+      }
+    },
+    "Move Down" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển xuống"
+          }
+        }
+      }
+    },
+    "Move Up" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển lên"
+          }
+        }
+      }
+    },
+    "Name of the run" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tên lần chơi"
+          }
+        }
+      }
+    },
+    "Name this run" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đặt tên cho lần này"
+          }
+        }
+      }
+    },
+    "Needs %@, which the game does not have" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cần %@ mà game chưa có"
+          }
+        }
+      }
+    },
+    "No backup yet." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa có bản sao lưu nào."
+          }
+        }
+      }
+    },
+    "No run is kept." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa lưu lần chơi nào."
+          }
+        }
+      }
+    },
+    "Nothing found yet. ExeHarbor looks each time the game closes, for files written while it ran." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa tìm thấy gì. Mỗi khi game đóng, ExeHarbor tìm các tệp được ghi trong lúc chơi."
+          }
+        }
+      }
+    },
+    "Open Extensions" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở Tiện ích mở rộng"
+          }
+        }
+      }
+    },
+    "Pin" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ghim"
+          }
+        }
+      }
+    },
+    "Pin, to keep it when newer runs come" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ghim để giữ lại khi có lần chơi mới hơn"
+          }
+        }
+      }
+    },
+    "Pinned: kept until you delete it" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã ghim: giữ tới khi bạn xoá"
+          }
+        }
+      }
+    },
+    "Play once: ExeHarbor then looks where the game wrote its saves, and can back them up." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy chơi một lần: sau đó ExeHarbor xem game ghi save ở đâu và có thể sao lưu."
+          }
+        }
+      }
+    },
+    "Puts mods into a game's folder and takes them out again, so the game is as it was before. It knows files a game reads by itself, and mod loaders such as BepInEx, MelonLoader, UE4SS and the ASI loader." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đặt mod vào thư mục game và gỡ ra lại, để game về đúng như trước. Nhận được các tệp game tự đọc, và các trình nạp mod như BepInEx, MelonLoader, UE4SS và ASI loader."
+          }
+        }
+      }
+    },
+    "Quit %@ first: it would write over the restored saves." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy thoát %@ trước, nếu không nó sẽ ghi đè lên save vừa khôi phục."
+          }
+        }
+      }
+    },
+    "Quit %@ first: its files cannot change while it runs." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy thoát %@ trước: không đổi được tệp của game khi game đang chạy."
+          }
+        }
+      }
+    },
+    "Restore" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khôi phục"
+          }
+        }
+      }
+    },
+    "Restore this backup?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khôi phục bản sao lưu này?"
+          }
+        }
+      }
+    },
+    "Restore…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khôi phục…"
+          }
+        }
+      }
+    },
+    "Runs" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các lần chơi"
+          }
+        }
+      }
+    },
+    "Saves" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        }
+      }
+    },
+    "Saves of %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save của %@"
+          }
+        }
+      }
+    },
+    "Saves of Games" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save của game"
+          }
+        }
+      }
+    },
+    "Show Game Folder" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở thư mục game"
+          }
+        }
+      }
+    },
+    "Show Its Files" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở thư mục của mod"
+          }
+        }
+      }
+    },
+    "Show Those Files" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở các tệp đó"
+          }
+        }
+      }
+    },
+    "Steam Cloud may have newer ones: if Steam asks when the game starts, keep the files on this computer." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam Cloud có thể đang giữ bản mới hơn: nếu Steam hỏi khi mở game, hãy giữ các tệp trên máy này."
+          }
+        }
+      }
+    },
+    "Stop Comparing" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thôi so sánh"
+          }
+        }
+      }
+    },
+    "Take All Out" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gỡ tất cả khỏi game"
+          }
+        }
+      }
+    },
+    "Take the mods out of your games?" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gỡ mod khỏi các game?"
+          }
+        }
+      }
+    },
+    "Take Them Out and Remove" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gỡ mod rồi bỏ"
+          }
+        }
+      }
+    },
+    "The archive cannot be read. %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không đọc được tệp nén. %@"
+          }
+        }
+      }
+    },
+    "The archive has a password. Unpack it yourself and add the folder." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp nén có mật khẩu. Hãy tự giải nén rồi thêm thư mục."
+          }
+        }
+      }
+    },
+    "The archive wants to write outside its own folder (%@), so nothing of it was used." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp nén muốn ghi ra ngoài thư mục của nó (%@), nên không dùng gì trong đó."
+          }
+        }
+      }
+    },
+    "The copy of %@ does not have every file." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản sao của %@ không đủ tệp."
+          }
+        }
+      }
+    },
+    "The environment was not deleted, because its saves could not be backed up. %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa xoá môi trường, vì không sao lưu được save trong đó. %@"
+          }
+        }
+      }
+    },
+    "The environment was not deleted, because mods are still in one of its games. %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa xoá môi trường, vì mod còn trong một game của nó. %@"
+          }
+        }
+      }
+    },
+    "The frame times of this run cannot be read any more." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không còn đọc được thời gian khung hình của lần chơi này."
+          }
+        }
+      }
+    },
+    "The game has to be started with its %@ instead. Copy it into the game's folder and add that program to ExeHarbor." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mod này cần mở game bằng %@ của nó. Hãy chép vào thư mục game rồi thêm chương trình đó vào ExeHarbor."
+          }
+        }
+      }
+    },
+    "The game or a mod made files of its own in %@, so these folders stay." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Game hoặc mod đã tự tạo tệp trong %@, nên các thư mục này được giữ lại."
+          }
+        }
+      }
+    },
+    "the game's folder" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "thư mục game"
+          }
+        }
+      }
+    },
+    "The game's folder is not there. If it is on another disk, connect it first." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thấy thư mục game. Nếu nó ở ổ đĩa khác, hãy nối ổ đĩa trước."
+          }
+        }
+      }
+    },
+    "The game's own files that they replaced are kept in a folder of their own." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các tệp của game mà chúng đã thay được giữ trong một thư mục riêng."
+          }
+        }
+      }
+    },
+    "The latest %lld backups made after a run are kept, the others until you delete them. A backup is a plain folder, so its files can also be put back by hand. Saves a game keeps in the Windows registry are not in it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giữ %lld bản gần nhất trong số các bản làm sau khi chơi, các bản khác giữ tới khi bạn xoá. Mỗi bản sao lưu là một thư mục thường nên cũng có thể tự chép tệp trở lại. Save mà game để trong registry của Windows không nằm trong đó."
+          }
+        }
+      }
+    },
+    "The mod loader was loaded in the last run." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trình nạp mod đã được nạp ở lần chạy gần nhất."
+          }
+        }
+      }
+    },
+    "The mod loader was not loaded in the last run." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trình nạp mod không được nạp ở lần chạy gần nhất."
+          }
+        }
+      }
+    },
+    "The next run is kept here when the game closes, if it draws with Metal and lasts more than ten seconds." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lần chơi tới được lưu ở đây khi game đóng, nếu game vẽ bằng Metal và chạy hơn mười giây."
+          }
+        }
+      }
+    },
+    "The saves are back to %@. What was there before is in the list as Before restore." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save đã trở về lúc %@. Những gì có trước đó nằm trong danh sách với tên Trước khi khôi phục."
+          }
+        }
+      }
+    },
+    "The saves of %@ are deleted from the backup folder. The game's own stay." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản save lúc %@ bị xoá khỏi thư mục sao lưu. Save của game vẫn còn."
+          }
+        }
+      }
+    },
+    "The saves of %@ go back to %@. What is there now is put into a backup of its own first." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save của %1$@ trở về lúc %2$@. Những gì đang có được cất thành một bản sao lưu riêng trước."
+          }
+        }
+      }
+    },
+    "The saves of %@ were not backed up. %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa sao lưu được save của %1$@. %2$@"
+          }
+        }
+      }
+    },
+    "There are mods in %@. The mods stay in ExeHarbor, turned off, for when you add the Mod Manager again." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang có mod trong %@. Mod vẫn ở trong ExeHarbor, đã tắt, để dùng khi bạn thêm lại phần Quản lý mod."
+          }
+        }
+      }
+    },
+    "There are no files in it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có tệp nào trong đó."
+          }
+        }
+      }
+    },
+    "There is no file to back up in its folders." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trong các thư mục của game không có tệp nào để sao lưu."
+          }
+        }
+      }
+    },
+    "There may be saves in this folder of your Documents. ExeHarbor reads it only once you add it." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thư mục này trong Documents có thể chứa save. ExeHarbor chỉ đọc sau khi bạn thêm nó."
+          }
+        }
+      }
+    },
+    "These files changed since the mod was added, so they stay: %@." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các tệp này đã đổi từ khi thêm mod, nên được giữ lại: %@."
+          }
+        }
+      }
+    },
+    "This game uses %@, anti-cheat that may ban an account for mods." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Game này dùng %@, phần mềm chống gian lận có thể khoá tài khoản vì mod."
+          }
+        }
+      }
+    },
+    "Time per frame over the run" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thời gian mỗi khung hình trong lần chơi"
+          }
+        }
+      }
+    },
+    "Time per frame, lower is smoother" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thời gian mỗi khung hình, càng thấp càng mượt"
+          }
+        }
+      }
+    },
+    "To keep the frame rate of each run, add Performance Overlay on the Extensions page, then turn it on for this game." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Để lưu tốc độ khung hình của mỗi lần chơi, hãy thêm Lớp phủ hiệu năng ở trang Tiện ích mở rộng, rồi bật cho game này."
+          }
+        }
+      }
+    },
+    "Turn it on in a game's page, or in Steam's page for every Steam game. The frame rate of each run is kept on the game's page. Everything is read on this Mac, without administrator rights, and sent nowhere. ExeHarbor has to be open; in the menu bar is enough." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bật nó trong trang của một game, hoặc trong trang của Steam cho mọi game Steam. Tốc độ khung hình của mỗi lần chơi được lưu ở trang của game. Mọi số liệu được đọc trên máy Mac này, không cần quyền quản trị, và không gửi đi đâu. ExeHarbor phải đang mở; chỉ ở thanh menu cũng được."
+          }
+        }
+      }
+    },
+    "Turn on Performance Overlay for this game to keep the frame rate of each run." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bật Lớp phủ hiệu năng cho game này để lưu tốc độ khung hình của mỗi lần chơi."
+          }
+        }
+      }
+    },
+    "Two runs compare only over the same part of the game." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ so được hai lần chơi khi chơi cùng một đoạn."
+          }
+        }
+      }
+    },
+    "Unpacking %@…" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang giải nén %@…"
+          }
+        }
+      }
+    },
+    "Unpin" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bỏ ghim"
+          }
+        }
+      }
+    },
+    "When two mods bring the same file, the one lower in the list wins. A file the game or its update changed since is never deleted or written over." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khi hai mod có cùng một tệp, mod nằm dưới trong danh sách được dùng. Tệp mà game hoặc bản cập nhật của game đã đổi thì không bao giờ bị xoá hay ghi đè."
+          }
+        }
+      }
+    },
+    "Where it saves" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nơi game lưu save"
+          }
+        }
+      }
+    },
+    "Whether the mod loader works shows after a run." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chạy game một lần để biết trình nạp mod có hoạt động không."
           }
         }
       }
@@ -2465,16 +3995,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thử lại Direct3D 9 của engine"
-          }
-        }
-      }
-    },
-    "Turn it on in a game's page, or in Steam's page for every Steam game. Everything is read on this Mac, without administrator rights, and sent nowhere. ExeHarbor has to be open; in the menu bar is enough." : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bật nó trong trang của một game, hoặc trong trang của Steam cho mọi game Steam. Mọi số liệu được đọc trên máy Mac này, không cần quyền quản trị, và không gửi đi đâu. ExeHarbor phải đang mở; chỉ ở thanh menu cũng được."
           }
         }
       }

@@ -43,7 +43,14 @@ final class Library {
     private(set) var engineState: EngineState = .checking
     private(set) var programs: [ProgramRecord] = []
     private(set) var environments: [EnvironmentRecord] = []
-    private(set) var running: [Running] = []
+    private(set) var running: [Running] = [] {
+        didSet {
+            FrameRecorder.shared.runningChanged()
+            for item in oldValue where !running.contains(where: { $0.launchID == item.launchID }) {
+                if let programID = item.programID { SaveKeeper.shared.runEnded(programID, from: item.startedAt) }
+            }
+        }
+    }
     /// Programs asked to run that show no window yet, so their tile says they are starting.
     private(set) var starting: Set<UUID> = []
     var inspection: Inspection? {
@@ -80,7 +87,9 @@ final class Library {
     var antiCheatWarning: AntiCheatWarning?
 
     let descriptor = EngineDescriptor.current
-    let storage = StorageLayout.standard
+    /// The tests have a folder of their own: they run inside the app, and would change the library of whoever runs them.
+    let storage = NSClassFromString("XCTestCase") == nil ? StorageLayout.standard
+        : StorageLayout(root: FileManager.default.temporaryDirectory.appendingPathComponent("exeharbor-tests-\(ProcessInfo.processInfo.processIdentifier)"))
     let database: AppDatabase?
     let compat: CompatDatabase
     private(set) var engine: EngineLayout?
@@ -101,7 +110,7 @@ final class Library {
     private var appsObservation: NSKeyValueObservation?
 
     private init() {
-        database = try? AppDatabase(path: StorageLayout.standard.database.path)
+        database = try? AppDatabase(path: storage.database.path)
         let rulesURL = Bundle.main.url(forResource: "compat-rules", withExtension: "json")
         compat = rulesURL.flatMap { try? Data(contentsOf: $0) }.flatMap { try? CompatDatabase(json: $0) } ?? CompatDatabase(rules: [])
         reload()
@@ -385,10 +394,30 @@ final class Library {
         }
     }
 
-    func delete(environment: EnvironmentRecord) {
+    /// - Parameter savesFirst: the saves of its games go into a backup before it, and it stays when one fails.
+    func delete(environment: EnvironmentRecord, savesFirst: Bool = false) {
         Task {
             if let engine { await ServerKeeper(layout: engine).stop(prefix: prefix(of: environment.id)) }
-            for program in programs where program.environmentID == environment.id { removeShortcut(of: program) }
+            if savesFirst {
+                do {
+                    for game in SaveKeeper.shared.gamesWithSaves(in: environment.id, of: programs) { try await SaveKeeper.shared.backUp(game) }
+                } catch {
+                    errorMessage = String(localized: "The environment was not deleted, because its saves could not be backed up. \(ErrorText.describe(error))", bundle: AppLocale.bundle)
+                    return
+                }
+            }
+            let programs = programs.filter { $0.environmentID == environment.id }, folder = prefix(of: environment.id)
+            // The game of one may be on the Mac's own disk, and stays without the environment.
+            do {
+                for program in programs {
+                    if program.executable.path.hasPrefix(folder.path + "/") { ModKeeper.shared.forget(program) } else { try ModKeeper.shared.clear(program) }
+                }
+            } catch {
+                errorMessage = String(localized: "The environment was not deleted, because mods are still in one of its games. \(ErrorText.describe(error))", bundle: AppLocale.bundle)
+                return
+            }
+            for program in programs { removeShortcut(of: program) }
+            for program in programs { FrameRecorder.shared.removeAll(of: program.id) }
             try? FileManager.default.removeItem(at: prefix(of: environment.id))
             try? database?.deleteEnvironment(environment.id)
             reload()
@@ -530,7 +559,16 @@ final class Library {
         if copy.steamAppID != nil, let steam = steamClient(in: copy.environmentID) { _ = plan(for: steam) }
     }
 
+    /// Its loaders' rule comes and goes with its mods.
+    func modsChanged(of program: ProgramRecord) {
+        if program.steamAppID == nil { _ = try? makeShortcut(for: program) } else if let steam = steamClient(in: program.environmentID) { _ = plan(for: steam) }
+    }
+
     func remove(_ program: ProgramRecord) {
+        do { try ModKeeper.shared.clear(program) } catch {
+            errorMessage = String(localized: "\(program.name) stays in the library, because its mods are still in the game. \(ErrorText.describe(error))", bundle: AppLocale.bundle)
+            return
+        }
         // Out of the library, a Steam game stays out: the next look at Steam's library would add it again.
         if let appID = program.steamAppID {
             AppSettings.hiddenSteamGames.insert(AppSettings.steamGameKey(appID, in: program.environmentID))
@@ -541,11 +579,13 @@ final class Library {
 
     private func discard(_ program: ProgramRecord) {
         removeShortcut(of: program)
+        try? ModKeeper.shared.clear(program)
         // Only the shortcut's own Metal cache: DXMT's folder is named after the
         // file, and another program or another Wine app may share it.
         ShaderCache.standard?.clear(shaderFolders(of: program).suffix(1))
         try? FileManager.default.removeItem(at: storage.root.appendingPathComponent("rules-\(program.id.uuidString).conf"))
         try? database?.deleteProgram(program.id)
+        FrameRecorder.shared.removeAll(of: program.id)
         reload()
         // A Steam game's own settings leave Steam's rules file with it: Steam may still start it.
         if program.steamAppID != nil, program.overrides.maxFrameRate != nil || program.overrides.metalHUD != nil,
@@ -558,6 +598,12 @@ final class Library {
     func shaderFolders(of program: ProgramRecord) -> [URL] {
         ShaderCache.standard?.folders(executableName: program.executable.lastPathComponent,
                                       bundleID: ShortcutAppBuilder.bundleID(for: program.id)) ?? []
+    }
+
+    /// Whether its runs leave frame times: the overlay is on for it, or for the Steam that starts it.
+    func writesFrameTimes(_ program: ProgramRecord) -> Bool {
+        program.overrides.metalHUD == true
+            || program.steamAppID != nil && steamClient(in: program.environmentID)?.overrides.metalHUD == true
     }
 
     func isRunning(program: ProgramRecord) -> Bool {
@@ -607,6 +653,11 @@ final class Library {
             rules = [compat.steamRules] + Mach9Adapter.unrealD3D11Rules(ProgramInspector.unrealGamesWithD3D11(in: common))
                 + writableCodeRules(common) + rules + steamGameRules(in: program.environmentID)
         }
+        // The mod loaders ExeHarbor put into a game, also while the Mod Manager is off.
+        let games = program.isSteamClient ? programs.filter { $0.environmentID == program.environmentID && $0.steamAppID != nil } : [program]
+        let loaderRules = games.compactMap(ModKeeper.shared.loaderRule)
+        plan.logsModules = !program.isSteamClient && !loaderRules.isEmpty
+        rules += loaderRules
         let text = rules.filter { !$0.isEmpty }.joined(separator: "\n")
         if text.isEmpty {
             try? FileManager.default.removeItem(at: file)
@@ -880,6 +931,7 @@ final class Library {
     private func shortcutRunEnded(bundleID: String, launchedAt: Date) {
         guard let program = programs.first(where: { ShortcutAppBuilder.bundleID(for: $0.id) == bundleID }),
               program.steamAppID == nil, !program.isSteamClient, !starting.contains(program.id) else { return }
+        SaveKeeper.shared.runEnded(program.id, from: launchedAt)
         let log = logFile(of: program).path, marker = "compatdb: \(program.executable.lastPathComponent) ["
         if Date().timeIntervalSince(launchedAt) < 15,
            retriesWithoutNoExecute(program, log: log, from: marker) || retriesWithWined3d(program, log: log, from: marker) { return }
@@ -916,14 +968,8 @@ final class Library {
     /// program (Steam's is its web helper's): the engine's processes from its folder count too.
     func show(_ item: Running) {
         let owners = WindowWatcher.windowOwners()
-        var candidates = [item.id]
-        if let program = programs.first(where: { $0.id == item.programID }) {
-            let folder = Mach9Adapter.windowsPath(program.executable.deletingLastPathComponent(), prefix: prefix(of: program.environmentID))
-            candidates += NSWorkspace.shared.runningApplications.filter { app in
-                app.processIdentifier != item.id && PerformanceOverlay.isEngineProcess(app)
-                    && ProcessArguments.of(app.processIdentifier)?.first?.lowercased().hasPrefix(folder.lowercased() + "\\") == true
-            }.map(\.processIdentifier)
-        }
+        let program = programs.first { $0.id == item.programID }
+        let candidates = [item.id] + (program.map(processes) ?? []).filter { $0 != item.id }
         // Steam closed to its icon has no window to bring forward; asked by its address, the running one opens it.
         if let steam = programs.first(where: { $0.id == item.programID && $0.isSteamClient }), !candidates.contains(where: owners.onScreen.contains) {
             return launch(steam, address: SteamLibrary.windowAddress)
@@ -939,6 +985,20 @@ final class Library {
         }
     }
 
+    /// The engine's processes whose program is in this program's folder.
+    private func processes(of program: ProgramRecord) -> [pid_t] {
+        let own = SteamLibrary.gameFolder(of: program.executable) ?? program.executable.deletingLastPathComponent()
+        let folder = Mach9Adapter.windowsPath(own, prefix: prefix(of: program.environmentID)).lowercased() + "\\"
+        return NSWorkspace.shared.runningApplications.filter { app in
+            PerformanceOverlay.isEngineProcess(app) && ProcessArguments.of(app.processIdentifier)?.first?.lowercased().hasPrefix(folder) == true
+        }.map(\.processIdentifier)
+    }
+
+    /// Whether anything of a program runs or is about to, however it was started.
+    func hasProcesses(_ program: ProgramRecord) -> Bool {
+        isRunning(program: program) || starting.contains(program.id) || !processes(of: program).isEmpty
+    }
+
     /// Seconds from the start of this run to its first window, once it showed one.
     func secondsToWindow(of item: Running) -> Double? {
         item.launchID.flatMap { try? database?.launch($0) }?.firstWindowMs.map { Double($0) / 1000 }
@@ -949,10 +1009,10 @@ final class Library {
         let text: String
         let findings: [LogFinding]
 
-        /// Without the Performance Overlay's frame times, a line a second.
+        /// Without the Performance Overlay's frame times, a line a second, and the modules listed for a mod loader.
         init(file: URL) {
             let whole = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
-            text = whole.split(separator: "\n", omittingEmptySubsequences: false).filter { !$0.contains(FrameLog.marker) }.joined(separator: "\n")
+            text = whole.split(separator: "\n", omittingEmptySubsequences: false).filter { !$0.contains(FrameLog.marker) && !$0.contains(":trace:loaddll:") }.joined(separator: "\n")
             findings = LogExplainer.findings(in: text)
         }
     }

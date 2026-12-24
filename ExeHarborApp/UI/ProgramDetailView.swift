@@ -15,6 +15,7 @@ struct ProgramDetailView: View {
     @State private var isWide = true
     @FocusState private var isFocused: Bool
     @AppStorage(AppExtension.performanceOverlay.key) private var overlayAdded = false
+    @AppStorage(AppExtension.modManager.key) private var modsAdded = false
 
     init(program: ProgramRecord) { self.program = program }
 
@@ -258,6 +259,11 @@ struct ProgramDetailView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 18).padding(.vertical, 16)
         .card()
+        if program.isGame {
+            FrameRateCard(program: program)
+            SavesCard(program: program)
+            if modsAdded { ModsCard(program: program) }
+        }
         VStack(spacing: 0) {
             if shaderBytes > 0 {
                 SettingRow("Shader Cache", note: "\(ByteCountFormatter.string(fromByteCount: shaderBytes, countStyle: .file)), makes starts faster") {

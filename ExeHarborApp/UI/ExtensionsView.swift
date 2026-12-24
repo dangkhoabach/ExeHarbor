@@ -19,6 +19,8 @@ struct ExtensionsView: View {
 private struct ExtensionSection: View {
     let item: AppExtension
     @AppStorage private var added: Bool
+    /// The games with mods in them, which have to go before the Mod Manager does.
+    @State private var modded: [ProgramRecord] = []
 
     init(item: AppExtension) {
         self.item = item
@@ -40,15 +42,35 @@ private struct ExtensionSection: View {
                 }
                 Spacer()
                 Button(added ? "Remove" : "Add") {
-                    added.toggle()
-                    item.apply()
-                    Library.shared.refreshShortcuts()   // the HUD comes and goes with it
+                    if added, item == .modManager { modded = ModKeeper.shared.deployed(of: Library.shared.programs) }
+                    if modded.isEmpty { toggle() }
                 }
+            }
+            .confirmationDialog(Text("Take the mods out of your games?"), isPresented: Binding(get: { !modded.isEmpty }, set: { if !$0 { modded = [] } })) {
+                Button("Take Them Out and Remove") { takeOutAndRemove(modded) }
+                Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
+            } message: {
+                Text("There are mods in \(modded.map(\.name).formatted(.list(type: .and).locale(AppLocale.selected.locale))). The mods stay in ExeHarbor, turned off, for when you add the Mod Manager again.")
             }
             .padding(.vertical, 4)
         }
         if added, item == .performanceOverlay {
             OverlaySettings()
+        }
+    }
+
+    private func toggle() {
+        added.toggle()
+        item.apply()
+        Library.shared.refreshShortcuts()   // the HUD comes and goes with it
+    }
+
+    private func takeOutAndRemove(_ games: [ProgramRecord]) {
+        do {
+            for game in games { try ModKeeper.shared.takeAllOut(of: game) }
+            toggle()
+        } catch {
+            Library.shared.errorMessage = ErrorText.describe(error)
         }
     }
 }
