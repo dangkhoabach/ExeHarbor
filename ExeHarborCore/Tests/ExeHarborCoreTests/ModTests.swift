@@ -78,7 +78,8 @@ import Testing
 
     @Test func aPasswordedArchiveSaysSo() async throws {
         let place = try Place()
-        try place.write("in/Data/one.txt", "1")
+        // Zip checks a password with one byte: a wrong one passes for one file in 256, not for three at once.
+        for name in ["one", "two", "three"] { try place.write("in/Data/\(name).txt", name) }
         let archive = place.base.appendingPathComponent("locked.zip")
         try await ProcessRunner.run(URL(fileURLWithPath: "/usr/bin/zip"), ["-qr", "-P", "secret", archive.path, "Data"], currentDirectory: place.base.appendingPathComponent("in"))
         await #expect(throws: ModArchive.Failure.password) { try await place.store.unpack(archive) }

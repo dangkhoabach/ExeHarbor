@@ -74,12 +74,13 @@ import Testing
         let intervals = [Float](repeating: 50, count: 5) + [Float](repeating: 10, count: 985) + [Float](repeating: 20, count: 10)
         let s = try #require(FrameStatistics(intervals: intervals))
         #expect(s.frameCount == 1000)
-        #expect(s.shownMs == 985 * 10 + 10 * 20 + 5 * 50)          // 10,300 ms
+        #expect(s.shownMs == 10_300)                               // 985 × 10 + 10 × 20 + 5 × 50
         #expect(abs(s.averageFPS - 97.087) < 0.001)                // 1,000,000 / 10,300
         #expect(s.medianMs == 10)
         #expect(s.onePercentLow == 50)                             // 1000 / 20
         // The ten slowest: 5 of 50 ms and 5 of 20 ms, 35 ms on average.
-        #expect(abs(try #require(s.slowestAverage) - 1000.0 / 35) < 0.001)
+        let slowest = try #require(s.slowestAverage)
+        #expect(abs(slowest - 28.5714) < 0.001)                    // 1000 / 35
         #expect(s.tenthPercentLow == nil)
         #expect(s.slowShare == 0.005)                              // more than twice the median: the 50s
     }
