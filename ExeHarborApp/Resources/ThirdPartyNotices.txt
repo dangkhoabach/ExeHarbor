@@ -16,7 +16,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 
 ================================================================
-Sparkle 2.10.0
+Sparkle 2.11.1
 https://sparkle-project.org
 MIT License, with the licenses of the code Sparkle includes
 ================================================================

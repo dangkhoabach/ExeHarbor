@@ -19,10 +19,10 @@ EXPECTED_TEAM="83829K9Z69"
 # Required: without --account, sign_update signs with the default account's
 # key, a signature no installed copy accepts.
 SPARKLE_ACCOUNT="exeharbor"
-SPARKLE_VERSION="2.10.0"
-# SHA-256 of Sparkle-2.10.0.tar.xz as GitHub lists it for the release asset.
+SPARKLE_VERSION="2.11.1"
+# SHA-256 of Sparkle-2.11.1.tar.xz as GitHub lists it for the release asset.
 # The tools run with access to the signing key, so they are verified first.
-SPARKLE_SHA256="c2bf58aa8387266ac179357b1415d6f2635f044da8be41042af32425dae6da0c"
+SPARKLE_SHA256="d1ab0b72bb04127d1bc3c530a65521a69399149c772d18937e4b5a18a73ade98"
 SPARKLE_TOOLS_DIR=".sparkle-tools"
 
 [ -f Local.xcconfig ] || { echo "Error: Local.xcconfig is missing. Copy Local.xcconfig.example first." >&2; exit 1; }

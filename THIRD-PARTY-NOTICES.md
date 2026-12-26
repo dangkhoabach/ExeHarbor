@@ -5,7 +5,7 @@
 | Component | Version | Licence |
 |---|---|---|
 | [GRDB.swift](https://github.com/groue/GRDB.swift) | 7.12.0 | MIT |
-| [Sparkle](https://sparkle-project.org) | 2.10.0 | MIT-style (see its licence) |
+| [Sparkle](https://sparkle-project.org) | 2.11.1 | MIT-style (see its licence) |
 
 Their full licence texts ship in the app as `ThirdPartyNotices.txt`.
 

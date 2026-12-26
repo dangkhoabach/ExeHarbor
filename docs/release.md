@@ -21,7 +21,7 @@ embedded Sparkle framework's library validation and Sparkle's own checks consist
    `ExeHarborApp/Info.plist` is its public half. To create it (the first `release.sh` run
    downloads the tools):
    ```bash
-   .sparkle-tools/2.10.0/bin/generate_keys --account exeharbor
+   .sparkle-tools/2.11.1/bin/generate_keys --account exeharbor
    ```
    `--account` is required: without it the tools fall back to the default account and sign with
    another app's key. A new key pair means every installed copy rejects the next update.
