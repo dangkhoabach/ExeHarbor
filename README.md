@@ -106,7 +106,7 @@ Rosetta.
 ExeHarbor does not translate anything itself. It downloads, checks and drives the
 [Mach9](https://github.com/athei/mach9) engine: Wine built for arm64, with
 [FEX](https://github.com/FEX-Emu/FEX) translating x86 and x64 code, DXMT for Direct3D 10 and 11,
-vkd3d-proton for Direct3D 12 and mtld3d for Direct3D 9, all on Metal. x64 programs run as
+vkd3d-proton or Mullion for Direct3D 12 and mtld3d for Direct3D 9, all on Metal. x64 programs run as
 ARM64EC: Wine and the graphics stack run natively and only the program's own code is translated.
 
 A Mac gets the newest engine release its macOS runs: 0.9.0 (Wine 12.0-rc3) on macOS 27, and
@@ -161,7 +161,10 @@ GravityMark at 1600×900 in a window, against the Mac build on Metal (82.6 fps):
   command-line switches (Joplin) say so at start instead of opening.
 - **Programs that need a DLL the engine lacks.** On macOS 26 that includes `WinSCard.dll` (smart
   cards, which KeePassXC loads at start); the engine for macOS 27 has it.
-- **Some Direct3D 12 programs** do not start: Direct3D 12 is the weakest part of the engine today.
+- **Some Direct3D 12 programs** do not start, or flicker: Direct3D 12 is the weakest part of the
+  engine today. On macOS 27 the engine has a second driver for it,
+  [Mullion](https://github.com/dttdrv/mullion): GTA V Enhanced gets it by itself, and another game
+  that flickers, freezes or uses a lot of memory can try it on its page, under **Direct3D 12 driver**.
 - **Vulkan is slow and OpenGL may not start.** Vulkan runs on the Mac's GPU through the engine's
   KosmicKrisp driver, at a fraction of the speed of Direct3D 11; pick a program's Direct3D renderer
   when it offers one.

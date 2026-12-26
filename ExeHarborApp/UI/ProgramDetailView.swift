@@ -26,6 +26,21 @@ struct ProgramDetailView: View {
     private var isSteamGame: Bool { program.steamAppID != nil }
     /// Run by the engine's translator, where no-execute applies (UserOverrides.noExecute).
     private var is32Bit: Bool { program.architecture == "x86" && !isSteamGame }
+    /// A 64-bit program that can draw with Direct3D 12, on an engine with two drivers for it. One
+    /// opened here draws with Direct3D 11 or Vulkan when it has them (LaunchPlan.hidesD3D12),
+    /// unless Direct3D 12 is chosen; a Steam game picks for itself.
+    private var choosesDirect3D12Driver: Bool {
+        let apis = program.graphicsAPIs
+        guard library.descriptor.hasMullion, program.architecture != "x86", apis.contains(.direct3D12) else { return false }
+        return switch program.overrides.graphics ?? .automatic {
+        case _ where isSteamGame, .direct3D12: true
+        case .automatic: apis.isDisjoint(with: [.direct3D10, .direct3D11, .vulkan])
+        case .direct3D11, .wined3d: false
+        }
+    }
+    private var automaticDriver: Direct3D12Driver {
+        program.steamAppID.flatMap(library.compat.direct3D12Driver(steamAppID:)) ?? .vkd3d
+    }
     /// A 3D program, or Steam, which starts games.
     private var drawsGames: Bool {
         !program.graphicsAPIs.isDisjoint(with: Library.threeD)
@@ -158,8 +173,16 @@ struct ProgramDetailView: View {
                     }
                 }
             }
+            if choosesDirect3D12Driver {
+                SettingRow("Direct3D 12 driver", note: "Mullion is new: try it when a game flickers, freezes or uses a lot of memory.") {
+                    Picker("Direct3D 12 driver", selection: overrideBinding(\.direct3D12Driver)) {
+                        Text("Automatic: \(automaticDriver.displayName)").tag(Direct3D12Driver?.none)
+                        ForEach(Direct3D12Driver.allCases, id: \.self) { Text(verbatim: $0.displayName).tag(Direct3D12Driver?.some($0)) }
+                    }
+                }
+            }
             SettingRow("Frame rate limit", note: "For Direct3D 10 and 11. Best when it divides the display's refresh rate: 60 or 40 at 120 Hz, 85 at 170 Hz. For Steam it applies to the games Steam starts.") {
-                Picker("Frame rate limit", selection: overrideBinding(\.maxFrameRate, default: nil)) {
+                Picker("Frame rate limit", selection: overrideBinding(\.maxFrameRate)) {
                     Text("Off").tag(Int?.none)
                     ForEach([30, 40, 60, 85, 120], id: \.self) { Text(verbatim: "\($0) fps").tag(Int?.some($0)) }
                 }
@@ -171,7 +194,7 @@ struct ProgramDetailView: View {
             }
             if !isSteamGame {
                 SettingRow("Processor cores", note: "How many the program is told this Mac has") {
-                    Picker("Processor cores", selection: overrideBinding(\.cpuCount, default: nil)) {
+                    Picker("Processor cores", selection: overrideBinding(\.cpuCount)) {
                         Text("All \(ProcessInfo.processInfo.processorCount)").tag(Int?.none)
                         ForEach([1, 2, 4, 6, 8], id: \.self) { Text(verbatim: "\($0)").tag(Int?.some($0)) }
                     }
@@ -189,7 +212,7 @@ struct ProgramDetailView: View {
                 }
             }
             Text(isSteamGame
-                 ? "Steam starts this game, with the settings of Steam's page. The frame rate limit and the overlay here are this game's own, and win over Steam's. Its arguments are its launch options in Steam."
+                 ? "Steam starts this game, with the settings of Steam's page. The settings above are this game's own, and win over Steam's. Its arguments are its launch options in Steam."
                  : "Settings apply the next time it starts. msync and the core count apply when its environment starts anew.")
                 .font(.system(size: 12)).foregroundStyle(Palette.mutedText)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12)
@@ -215,7 +238,7 @@ struct ProgramDetailView: View {
                     GraphicsChoice(title: "Direct3D 11", detail: "DXMT, the fastest", value: .direct3D11, selection: choice)
                 }
                 GridRow {
-                    GraphicsChoice(title: "Direct3D 12", detail: "vkd3d-proton", value: .direct3D12, selection: choice)
+                    GraphicsChoice(title: "Direct3D 12", detail: "\((program.overrides.direct3D12Driver ?? automaticDriver).displayName)", value: .direct3D12, selection: choice)
                     GraphicsChoice(title: "Most compatible", detail: "wined3d, slower", value: .wined3d, selection: choice)
                 }
             }
@@ -393,7 +416,8 @@ struct ProgramDetailView: View {
         })
     }
 
-    private func overrideBinding(_ key: WritableKeyPath<UserOverrides, Int?>, default value: Int?) -> Binding<Int?> {
+    /// For a setting whose own first choice is "not set".
+    private func overrideBinding<T>(_ key: WritableKeyPath<UserOverrides, T?>) -> Binding<T?> {
         Binding(get: { program.overrides[keyPath: key] }, set: { newValue in
             var overrides = program.overrides
             overrides[keyPath: key] = newValue

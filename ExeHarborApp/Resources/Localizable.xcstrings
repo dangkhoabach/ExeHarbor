@@ -311,6 +311,16 @@
         }
       }
     },
+    "Automatic: %@" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tự động: %@"
+          }
+        }
+      }
+    },
     "Average" : {
       "localizations" : {
         "vi" : {
@@ -587,6 +597,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chênh lệch"
+          }
+        }
+      }
+    },
+    "Direct3D 12 driver" : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trình vẽ Direct3D 12"
           }
         }
       }
@@ -987,6 +1007,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chuyển lên"
+          }
+        }
+      }
+    },
+    "Mullion is new: try it when a game flickers, freezes or uses a lot of memory." : {
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mullion còn mới: hãy thử khi game bị chớp hình, đứng hình hoặc tốn nhiều bộ nhớ."
           }
         }
       }
@@ -3689,12 +3719,12 @@
         }
       }
     },
-    "Steam starts this game, with the settings of Steam's page. The frame rate limit and the overlay here are this game's own, and win over Steam's. Its arguments are its launch options in Steam." : {
+    "Steam starts this game, with the settings of Steam's page. The settings above are this game's own, and win over Steam's. Its arguments are its launch options in Steam." : {
       "localizations" : {
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Steam mở game này, theo cài đặt trong trang của Steam. Giới hạn fps và Lớp phủ hiệu năng ở đây là của riêng game này, và được ưu tiên hơn cài đặt của Steam. Tham số của game là Launch Options của nó trong Steam."
+            "value" : "Steam mở game này, theo cài đặt trong trang của Steam. Các cài đặt ở trên là của riêng game này, và được ưu tiên hơn cài đặt của Steam. Tham số của game là Launch Options của nó trong Steam."
           }
         }
       }
@@ -4045,16 +4075,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Phiên bản %@"
-          }
-        }
-      }
-    },
-    "vkd3d-proton" : {
-      "localizations" : {
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "vkd3d-proton"
           }
         }
       }

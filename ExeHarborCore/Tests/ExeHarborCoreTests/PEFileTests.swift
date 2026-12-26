@@ -148,8 +148,10 @@ struct ProgramInspectorTests {
         #expect(ProgramInspector.antiCheat(for: other) == nil)
 
         // GTA V: a rule of its own starts it without BattlEye.
-        let rule = CompatRule(id: "gta", match: .init(steamAppID: 271590), verdict: .works, note: "")
-        let database = CompatDatabase(rules: [rule])
+        let rule = CompatRule(id: "gta", match: .init(steamAppID: 271590), verdict: .works, set: .init(arguments: ["-nobattleye"]), note: "")
+        // A rule that only picks the driver says nothing about the anti-cheat.
+        let driver = CompatRule(id: "driver", match: .init(steamAppID: 10), verdict: .works, set: .init(direct3D12Driver: .mullion), note: "")
+        let database = CompatDatabase(rules: [rule, driver])
         func program(_ id: Int?) -> ProgramRecord {
             ProgramRecord(environmentID: UUID(), name: "Game", executablePath: game.path, steamAppID: id)
         }

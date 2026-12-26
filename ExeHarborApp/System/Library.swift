@@ -1096,8 +1096,10 @@ final class Library {
         programs.compactMap { game in
             guard game.environmentID == environmentID, let appID = game.steamAppID else { return nil }
             let frameLog = game.overrides.metalHUD == true && AppExtension.performanceOverlay.isAdded
-            guard game.overrides.maxFrameRate != nil || frameLog else { return nil }
+            let driver = descriptor.hasMullion ? game.overrides.direct3D12Driver : nil
+            guard game.overrides.maxFrameRate != nil || driver != nil || frameLog else { return nil }
             return Mach9Adapter.steamGameRule(appID: appID, product: (try? PEFile(url: game.executable))?.versionStrings["ProductName"],
+                                              direct3D12Driver: driver,
                                               maxFrameRate: game.overrides.maxFrameRate, frameLog: frameLog)
         }
     }

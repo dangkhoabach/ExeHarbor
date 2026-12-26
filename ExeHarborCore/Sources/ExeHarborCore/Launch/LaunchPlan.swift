@@ -8,6 +8,24 @@ public enum GraphicsBackend: String, Sendable, Codable, CaseIterable {
     case automatic, wined3d, direct3D11, direct3D12
 }
 
+/// What draws Direct3D 12 in a 64-bit program: vkd3d-proton, the engine's default, through Vulkan,
+/// or Mullion, straight on Metal and new in Mach9 0.9.0. Measured in GTA V Enhanced on an M3 Pro:
+/// vkd3d-proton flickers and its memory grew to 19.5 GB in ten minutes, Mullion does not flicker,
+/// stays at 7.3 GB and draws about a fifth more frames.
+public enum Direct3D12Driver: String, Sendable, Codable, CaseIterable {
+    case vkd3d, mullion
+
+    public var displayName: String {
+        switch self {
+        case .vkd3d: "vkd3d-proton"
+        case .mullion: "Mullion"
+        }
+    }
+
+    /// Its setting in the engine's rules.
+    var setting: String { "dxgi=dxmt-\(rawValue)" }
+}
+
 /// The only thing that goes from "understanding the file" to "running it".
 /// Every value that is not the default says where it came from (`reasons`).
 public struct LaunchPlan: Sendable, Equatable {
@@ -46,6 +64,8 @@ public struct LaunchPlan: Sendable, Equatable {
     /// d3d12.dll fails to load, so a program that can draw another way does:
     /// D3D12 is the weakest part of the engine, D3D11 on DXMT its strongest.
     public var hidesD3D12 = false
+    /// nil leaves the engine's default.
+    public var direct3D12Driver: Direct3D12Driver?
     /// `-dx11` for an Unreal Engine game (ProgramFacts.isUnrealWithD3D11).
     public var unrealD3D11 = false
     /// No-execute in a 32-bit process, which the engine keeps on (UserOverrides.noExecute).
@@ -64,6 +84,7 @@ public struct LaunchPlan: Sendable, Equatable {
 /// rules and inspection.
 public struct UserOverrides: Sendable, Equatable, Codable {
     public var graphics: GraphicsBackend?
+    public var direct3D12Driver: Direct3D12Driver?
     public var msync: Bool?
     public var cpuCount: Int?
     public var metalHUD: Bool?
@@ -155,6 +176,16 @@ public enum LaunchPlanner {
             reasons.append(.init(setting: "graphics.d3d12", value: "hidden", source: graphics == .automatic ? .inspection : .user,
                                  note: "it can also draw with Direct3D 11 or Vulkan, which run better on this engine"))
         }
+        var direct3D12Driver: Direct3D12Driver?
+        if engine.hasMullion, !hidesD3D12, graphics != .wined3d {
+            if let v = overrides.direct3D12Driver {
+                direct3D12Driver = v
+                reasons.append(.init(setting: "graphics.d3d12", value: v.rawValue, source: .user, note: ""))
+            } else if let v = rule?.set?.direct3D12Driver {
+                direct3D12Driver = v
+                reasons.append(.init(setting: "graphics.d3d12", value: v.rawValue, source: .rule, note: ruleNote))
+            }
+        }
         // Lyra (Unreal Engine 5.2), measured: Direct3D 12 shows a black window, Direct3D 11 draws.
         let unrealD3D11 = facts.isUnrealWithD3D11 && (graphics == .automatic || graphics == .direct3D11)
         if unrealD3D11 {
@@ -183,6 +214,7 @@ public enum LaunchPlanner {
             drawsWithChromium: facts.drawsWithChromium,
             chromiumGPUInProcess: chromiumGPUInProcess,
             hidesD3D12: hidesD3D12,
+            direct3D12Driver: direct3D12Driver,
             unrealD3D11: unrealD3D11,
             noExecute: overrides.noExecute ?? true)
     }

@@ -21,6 +21,8 @@ public struct CompatRule: Sendable, Codable, Equatable {
         public var steamAppID: Int?
         /// Applies only with an engine older than this version: what a later engine fixed.
         public var engineBelow: String?
+        /// Applies only with an engine of this version or later: what that engine brought.
+        public var engineFrom: String?
     }
 
     public enum Verdict: String, Sendable, Codable {
@@ -29,6 +31,7 @@ public struct CompatRule: Sendable, Codable, Equatable {
 
     public struct Settings: Sendable, Codable, Equatable {
         public var graphics: GraphicsBackend?
+        public var direct3D12Driver: Direct3D12Driver?
         public var retina: Bool?
         public var cpuCount: Int?
         public var msync: Bool?
@@ -78,7 +81,8 @@ public struct CompatDatabase: Sendable {
     public init(json: Data, engine: EngineDescriptor = .current) throws {
         struct File: Decodable { var version: Int; var rules: [CompatRule] }
         rules = try JSONDecoder().decode(File.self, from: json).rules.filter { rule in
-            rule.match.engineBelow.map { !engine.isAtLeast($0) } ?? true
+            (rule.match.engineBelow.map { !engine.isAtLeast($0) } ?? true)
+                && (rule.match.engineFrom.map { engine.isAtLeast($0) } ?? true)
         }
     }
 
@@ -122,16 +126,21 @@ public struct CompatDatabase: Sendable {
         rules.compactMap { rule -> String? in
             // Arguments for every process of the game would reach programs that do not take them
             // (the Rockstar Games Launcher's service stops at -nobattleye), so only with a product.
-            guard let id = rule.match.steamAppID, let product = rule.match.productName,
-                  let arguments = rule.set?.arguments, !arguments.isEmpty else { return nil }
-            return (["exe=steam:\(id)", "product=\(product)"] + arguments.map { "arguments=\($0)" }).joined(separator: ";")
+            guard let id = rule.match.steamAppID, let product = rule.match.productName else { return nil }
+            let settings = (rule.set?.arguments ?? []).map { "arguments=\($0)" } + [rule.set?.direct3D12Driver?.setting].compactMap { $0 }
+            return settings.isEmpty ? nil : (["exe=steam:\(id)", "product=\(product)"] + settings).joined(separator: ";")
         }.joined(separator: "\n")
+    }
+
+    /// The Direct3D 12 driver the rules give a Steam game; nil is the engine's default.
+    public func direct3D12Driver(steamAppID id: Int) -> Direct3D12Driver? {
+        rules.lazy.filter { $0.match.steamAppID == id }.compactMap(\.set?.direct3D12Driver).first
     }
 
     /// The kernel-level anti-cheat to warn about before `program` runs. Not for a Steam game that
     /// has a rule of its own: its arguments start it without the anti-cheat (GTA V's Story Mode).
     public func antiCheat(of program: ProgramRecord) -> String? {
-        if let id = program.steamAppID, rules.contains(where: { $0.match.steamAppID == id }) { return nil }
+        if let id = program.steamAppID, rules.contains(where: { $0.match.steamAppID == id && $0.set?.arguments != nil }) { return nil }
         return ProgramInspector.antiCheat(for: program.executable)
     }
 

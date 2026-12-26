@@ -53,6 +53,15 @@ struct CompatTests {
                                                         set: .init(arguments: ["-x"]), note: "")])
         #expect(unnamed.steamRules.isEmpty)
         #expect(db.rules(for: ProgramIdentity(fileName: "GTA5.exe")).isEmpty)
+        // GTA V Enhanced draws with Mullion, on an engine that has it: an earlier one does not start with its name.
+        let mullion = "exe=steam:3240220;product=Grand Theft Auto V;dxgi=dxmt-mullion"
+        let new = try CompatDatabase(json: Data(contentsOf: url), engine: .mach9v090)
+        #expect(new.steamRules.split(separator: "\n").map(String.init).contains(mullion))
+        #expect(new.direct3D12Driver(steamAppID: 3240220) == .mullion)
+        #expect(new.direct3D12Driver(steamAppID: 271590) == nil)
+        let old = try CompatDatabase(json: Data(contentsOf: url), engine: .mach9v040)
+        #expect(!old.steamRules.contains("dxgi="))
+        #expect(old.direct3D12Driver(steamAppID: 3240220) == nil)
     }
 }
 
@@ -63,6 +72,37 @@ struct LaunchPlanTests {
 
     func rule(_ settings: CompatRule.Settings) -> CompatRule {
         CompatRule(id: "r", match: .init(fileName: "game.exe"), verdict: .issues, set: settings, note: "n", verified: nil)
+    }
+
+    @Test func theDriverForDirect3D12() {
+        let game = ProgramFacts(name: "Game", isGUI: true, graphics: [.direct3D12], installer: nil, risks: [])
+        func plan(_ facts: ProgramFacts, _ overrides: UserOverrides, rules: [CompatRule] = [],
+                  engine: EngineDescriptor = .mach9v090) -> LaunchPlan {
+            LaunchPlanner.plan(for: exe, facts: facts, rules: rules, overrides: overrides, engine: engine)
+        }
+        func compatdb(_ plan: LaunchPlan) -> String? {
+            Mach9Adapter(layout: EngineLayout(root: URL(fileURLWithPath: "/engine")))
+                .command(for: plan, prefix: URL(fileURLWithPath: "/prefix")).environment["WINE_COMPATDB"]
+        }
+        var mullion = UserOverrides()
+        mullion.direct3D12Driver = .mullion
+        var vkd3d = UserOverrides()
+        vkd3d.direct3D12Driver = .vkd3d
+        #expect(compatdb(plan(game, UserOverrides())) == nil)
+        #expect(compatdb(plan(game, mullion)) == "exe=game.exe;dxgi=dxmt-mullion")
+        // The user's choice wins over a rule's.
+        #expect(plan(game, UserOverrides(), rules: [rule(.init(direct3D12Driver: .mullion))]).direct3D12Driver == .mullion)
+        #expect(compatdb(plan(game, vkd3d, rules: [rule(.init(direct3D12Driver: .mullion))])) == "exe=game.exe;dxgi=dxmt-vkd3d")
+        // An engine without Mullion does not start a program with its name.
+        #expect(plan(game, mullion, engine: .mach9v040).direct3D12Driver == nil)
+        // Not beside wined3d, which sets the same thing, nor where Direct3D 12 is hidden.
+        mullion.graphics = .wined3d
+        #expect(compatdb(plan(game, mullion)) == "exe=game.exe;d3d9=wined3d;dxgi=wined3d")
+        let both = ProgramFacts(name: "Game", isGUI: true, graphics: [.direct3D11, .direct3D12], installer: nil, risks: [])
+        mullion.graphics = nil
+        #expect(plan(both, mullion).direct3D12Driver == nil)
+        mullion.graphics = .direct3D12
+        #expect(plan(both, mullion).direct3D12Driver == .mullion)
     }
 
     @Test func defaultsComeFromTheMeasurements() {

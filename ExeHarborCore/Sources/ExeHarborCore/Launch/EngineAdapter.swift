@@ -43,6 +43,7 @@ public struct Mach9Adapter: EngineAdapter {
         var settings: [String] = []
         if plan.graphics == .wined3d, !plan.isInstallerPackage { settings += ["d3d9=wined3d", "dxgi=wined3d"] }
         if plan.hidesD3D12, !plan.isInstallerPackage { settings.append("dll_overrides=d3d12,d3d12core=") }
+        if let driver = plan.direct3D12Driver, !plan.isInstallerPackage { settings.append(driver.setting) }
         // By name, so it reaches the game itself when a launcher of the same name starts it.
         if plan.unrealD3D11, !plan.isInstallerPackage { settings.append("arguments=-dx11") }
         // The program's own: the programs it starts keep the engine's no-execute.
@@ -93,9 +94,13 @@ public struct Mach9Adapter: EngineAdapter {
     /// starts the game, so they reach it through the file, which the engine reads in every
     /// process it starts, also when Steam already ran. `product`, the product name of the
     /// game's program, keeps them off the other programs that hold the id, as a launcher's
-    /// web helper does. Nil when the game sets nothing of its own.
-    public static func steamGameRule(appID: Int, product: String?, maxFrameRate: Int?, frameLog: Bool) -> String? {
+    /// web helper does. After the rules ExeHarbor ships in that file, so its own settings win: of two
+    /// lines that set the same thing, the engine takes the later one. Nil when the game sets
+    /// nothing of its own.
+    public static func steamGameRule(appID: Int, product: String?, direct3D12Driver: Direct3D12Driver? = nil,
+                                     maxFrameRate: Int?, frameLog: Bool) -> String? {
         var settings: [String] = []
+        if let direct3D12Driver { settings.append(direct3D12Driver.setting) }
         if let fps = maxFrameRate { settings.append("env=DXMT_CONFIG=d3d11.preferredMaxFrameRate=\(fps)%3B") }
         if frameLog { settings += FrameLog.environment.keys.sorted().map { "env=\($0)=\(FrameLog.environment[$0]!)" } }
         guard !settings.isEmpty else { return nil }

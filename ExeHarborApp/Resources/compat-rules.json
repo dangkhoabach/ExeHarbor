@@ -103,6 +103,24 @@
       }
     },
     {
+      "id": "gta5-enhanced-mullion",
+      "match": {
+        "steamAppID": 3240220,
+        "productName": "Grand Theft Auto V",
+        "engineFrom": "0.9.0"
+      },
+      "verdict": "works",
+      "set": {
+        "direct3D12Driver": "mullion"
+      },
+      "note": "With the engine's default Direct3D 12 driver the picture flickers and the game's memory grew to 19.5 GB in ten minutes. With Mullion it does not flicker and stays at 7.3 GB, at 62 instead of 52 fps (M3 Pro, 2560x1440, lowest settings).",
+      "verified": {
+        "engine": "mach9-0.9.0",
+        "macOS": "27.3",
+        "date": "2026-12-26"
+      }
+    },
+    {
       "id": "easy-anti-cheat",
       "match": {
         "siblingFile": "EasyAntiCheat"

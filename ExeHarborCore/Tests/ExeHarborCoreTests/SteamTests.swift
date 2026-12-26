@@ -126,6 +126,8 @@ struct SteamTests {
         let overlay = Mach9Adapter.steamGameRule(appID: 7, product: "A;B 100%", maxFrameRate: nil, frameLog: true)
         #expect(overlay == "exe=steam:7;product=A%3BB 100%25;env=MTL_HUD_DISABLE_MENU_BAR=1;env=MTL_HUD_ENABLED=1;"
                 + "env=MTL_HUD_LOG_ENABLED=1;env=MTL_HUD_OPACITY=0;env=MTL_LOG_TO_STDERR=1")
+        #expect(Mach9Adapter.steamGameRule(appID: 7, product: "Game", direct3D12Driver: .vkd3d, maxFrameRate: nil, frameLog: false)
+                == "exe=steam:7;product=Game;dxgi=dxmt-vkd3d")
         #expect(SteamLibrary.runAddress(271590) == "steam://rungameid/271590")
     }
 

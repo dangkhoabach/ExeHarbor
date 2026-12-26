@@ -93,6 +93,10 @@ extension EngineDescriptor {
     /// issues 247 and 255), so Chromium's GPU process can draw for the
     /// program's window and needs no `--in-process-gpu`.
     public var drawsIntoOtherProcessesWindows: Bool { isAtLeast("0.8.0") }
+
+    /// From 0.9.0 the engine has a second Direct3D 12 driver (`Direct3D12Driver.mullion`). An
+    /// earlier one does not know its name, and the game does not start.
+    public var hasMullion: Bool { isAtLeast("0.9.0") }
 }
 
 extension OperatingSystemVersion {
