@@ -127,8 +127,10 @@ public struct CompatDatabase: Sendable {
             // Arguments for every process of the game would reach programs that do not take them
             // (the Rockstar Games Launcher's service stops at -nobattleye), so only with a product.
             guard let id = rule.match.steamAppID, let product = rule.match.productName else { return nil }
-            let settings = (rule.set?.arguments ?? []).map { "arguments=\($0)" } + [rule.set?.direct3D12Driver?.setting].compactMap { $0 }
-            return settings.isEmpty ? nil : (["exe=steam:\(id)", "product=\(product)"] + settings).joined(separator: ";")
+            var settings: [String] = (rule.set?.arguments ?? []).map { "arguments=\($0)" }
+            if let driver = rule.set?.direct3D12Driver { settings.append(driver.setting) }
+            guard !settings.isEmpty else { return nil }
+            return "exe=steam:\(id);product=\(product);" + settings.joined(separator: ";")
         }.joined(separator: "\n")
     }
 
