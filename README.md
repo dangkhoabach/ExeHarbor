@@ -109,16 +109,17 @@ ExeHarbor does not translate anything itself. It downloads, checks and drives th
 vkd3d-proton for Direct3D 12 and mtld3d for Direct3D 9, all on Metal. x64 programs run as
 ARM64EC: Wine and the graphics stack run natively and only the program's own code is translated.
 
-A Mac gets the newest engine release its macOS runs: 0.8.1 (Wine 12.0-rc2) on macOS 27, and
+A Mac gets the newest engine release its macOS runs: 0.9.0 (Wine 12.0-rc3) on macOS 27, and
 0.4.0 (Wine 11.21), the last one for macOS 26, there. When a version of ExeHarbor moves to a
 newer engine, it asks for that download once, replaces the earlier engine and brings each
 environment up to the new one before a program runs in it; programs and environments are kept.
 
 Wine on arm64 needs Apple's cross-architecture entitlement, which only a signed, provisioned app
-bundle can carry. The engine ships that bundle signed and notarized; ExeHarbor downloads it on
-first launch (about 130 MB; an interrupted download continues where it stopped), checks its
-SHA-256 and that it is signed by the engine's Developer ID team, and never modifies it. A program shortcut runs the engine's loader through a
-link inside the shortcut, which is how the Dock shows the program's own name and icon.
+bundle can carry. The engine ships that bundle signed and notarized; ExeHarbor downloads it on first
+launch (about 185 MB on macOS 27, 130 MB on macOS 26; an interrupted download continues where it
+stopped), checks its SHA-256 and that it is signed by the engine's Developer ID team, and never
+modifies it. A program shortcut runs the engine's loader through a link inside the shortcut, which
+is how the Dock shows the program's own name and icon.
 
 ## How fast
 

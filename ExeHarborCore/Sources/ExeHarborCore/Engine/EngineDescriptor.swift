@@ -56,20 +56,20 @@ extension EngineDescriptor {
         sourcesURL: URL(string: "https://github.com/athei/mach9/blob/v0.4.0/docs/internals.md#licences")!)
 
     /// Needs macOS 27. Its licences are also in the engine's own `share/licenses`.
-    public static let mach9v081 = EngineDescriptor(
+    public static let mach9v090 = EngineDescriptor(
         id: "mach9",
-        version: "0.8.1",
-        wineVersion: "12.0-rc2",
-        url: URL(string: "https://github.com/athei/mach9/releases/download/v0.8.1/wine-v0.8.1-macos-arm64.tar.xz")!,
-        sha256: "8919bf14223fe977c82be975122d651f3c5d4e9508d28d2f9ad1a7598b933a25",
-        byteCount: 114_815_804,
+        version: "0.9.0",
+        wineVersion: "12.0-rc3",
+        url: URL(string: "https://github.com/athei/mach9/releases/download/v0.9.0/wine-v0.9.0-macos-arm64.tar.xz")!,
+        sha256: "043b890206cb43547be4cb31effba7e85bbf3e89f88212583fb3eb6e37724ae9",
+        byteCount: 184_440_984,
         teamID: "WLKUUJD25W",
         archiveRoot: "wine",
         minimumMacOS: OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0),
-        sourcesURL: URL(string: "https://github.com/athei/mach9/blob/v0.8.1/docs/internals.md#licences")!)
+        sourcesURL: URL(string: "https://github.com/athei/mach9/blob/v0.9.0/docs/internals.md#licences")!)
 
     /// Newest first.
-    static let known = [mach9v081, mach9v040]
+    static let known = [mach9v090, mach9v040]
 
     /// The newest engine that runs on this macOS; the oldest one where none
     /// does, so that the host check names the lowest macOS that works.
