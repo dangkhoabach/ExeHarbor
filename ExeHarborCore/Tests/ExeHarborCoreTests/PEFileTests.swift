@@ -163,6 +163,8 @@ struct ProgramInspectorTests {
     @Test func flagsWebView2ChromiumAndDotNet() throws {
         let web = try write(PEBuilder(delayImports: ["WebView2Loader.dll"]), name: "w.exe", in: temp())
         #expect(ProgramInspector.inspect(web).risks.contains(.webView2))
+        #expect(ProgramInspector.inspect(web).risks(on: .mach9v040).contains(.webView2))
+        #expect(!ProgramInspector.inspect(web).risks(on: .mach9v090).contains(.webView2))
         // Chromium is not a risk any more: it gets its GPU in-process (LaunchPlan).
         let electron = try write(PEBuilder(), name: "e.exe", in: temp(), siblings: ["resources/app.asar"])
         #expect(ProgramInspector.inspect(electron).drawsWithChromium)

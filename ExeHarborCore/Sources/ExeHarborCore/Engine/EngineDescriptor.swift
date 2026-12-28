@@ -97,6 +97,10 @@ extension EngineDescriptor {
     /// From 0.9.0 the engine has a second Direct3D 12 driver (`Direct3D12Driver.mullion`). An
     /// earlier one does not know its name, and the game does not start.
     public var hasMullion: Bool { isAtLeast("0.9.0") }
+
+    /// From 0.9.0 the engine turns off the output through DirectComposition that Wine lacks and
+    /// WebView2 stops on (Mach9 issue 337). Before that, a WebView2 window stays empty.
+    public var drawsWebView2: Bool { isAtLeast("0.9.0") }
 }
 
 extension OperatingSystemVersion {

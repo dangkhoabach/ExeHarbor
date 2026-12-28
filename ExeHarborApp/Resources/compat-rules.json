@@ -18,7 +18,8 @@
     {
       "id": "yaak-webview2",
       "match": {
-        "fileName": "yaak-app-client.exe"
+        "fileName": "yaak-app-client.exe",
+        "engineBelow": "0.9.0"
       },
       "verdict": "broken",
       "note": "Yaak draws with WebView2 and shows no window.",

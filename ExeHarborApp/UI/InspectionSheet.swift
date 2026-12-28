@@ -8,6 +8,7 @@ struct InspectionSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private var facts: ProgramFacts { inspection.facts }
+    private var risks: [ProgramFacts.Risk] { facts.risks(on: .current) }
     private var icon: NSImage? {
         (try? PEFile(url: inspection.url))?.iconData().flatMap { NSImage(data: $0) }
     }
@@ -47,9 +48,9 @@ struct InspectionSheet: View {
                  : "ExeHarbor adds it to your programs and runs it in the Default environment.")
                 .foregroundStyle(Palette.mutedText)
                 .fixedSize(horizontal: false, vertical: true)
-            if !facts.risks.isEmpty || !inspection.rules.isEmpty {
+            if !risks.isEmpty || !inspection.rules.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    ForEach(facts.risks, id: \.self) { RiskRow(risk: $0) }
+                    ForEach(risks, id: \.self) { RiskRow(risk: $0) }
                     ForEach(inspection.rules, id: \.id) { rule in
                         Label {
                             Text(verbatim: rule.note)

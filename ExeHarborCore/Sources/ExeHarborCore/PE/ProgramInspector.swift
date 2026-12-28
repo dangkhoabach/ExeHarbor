@@ -49,6 +49,11 @@ public struct ProgramFacts: Sendable, Equatable {
     public var isBlocked: Bool {
         risks.contains { if case .kernelAntiCheat = $0 { true } else { false } }
     }
+
+    /// The risks that `engine` has not solved.
+    public func risks(on engine: EngineDescriptor) -> [Risk] {
+        engine.drawsWebView2 ? risks.filter { $0 != .webView2 } : risks
+    }
 }
 
 public enum ProgramInspector {
