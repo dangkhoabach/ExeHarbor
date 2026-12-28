@@ -124,6 +124,21 @@ public enum InstalledProgramScanner {
         return found
     }
 
+    /// Scans until two scans in a row find the same programs, or until nothing of the installer
+    /// runs. The end of the process that was started says too little: the installer may be open
+    /// a second time by then, and what it opened on its last page may run on for hours.
+    public static func scan(prefix: URL, since: Date, every interval: Duration = .seconds(3),
+                            whileRunning isRunning: @Sendable () async -> Bool) async -> [Found] {
+        var last: [Found] = []
+        while true {
+            let isOver = await !isRunning()
+            let found = scan(prefix: prefix, since: since)
+            if isOver || (!found.isEmpty && found == last) { return found }
+            last = found
+            try? await Task.sleep(for: interval)
+        }
+    }
+
     static func isBetter(_ a: Found, than b: Found) -> Bool {
         if (a.arguments == nil) != (b.arguments == nil) { return a.arguments == nil }
         return a.name.count < b.name.count

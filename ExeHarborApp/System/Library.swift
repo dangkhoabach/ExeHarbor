@@ -98,6 +98,9 @@ final class Library {
     private(set) var replacesEarlierEngine = false
     private(set) var engineModules: Set<String> = []
 
+    /// The environments whose installer is followed until its programs are in the library.
+    private var installing: Set<UUID> = []
+
     // Steam games (SteamLibrary).
     private var steamSyncing = false
     private var steamSyncAgain = false
@@ -433,7 +436,8 @@ final class Library {
         await bringUpToBaseline(environment.id)
         let started = Date().addingTimeInterval(-2)
         activity = String(localized: "Installing \(inspection.facts.name)…", bundle: AppLocale.bundle)
-        defer { activity = nil }
+        installing.insert(environment.id)
+        defer { activity = nil; installing.remove(environment.id) }
         let plan = LaunchPlanner.plan(for: inspection.url, facts: inspection.facts, rules: inspection.rules)
         let command = Mach9Adapter(layout: engine).command(for: plan, prefix: folder)
         let installLog = storage.logs.appendingPathComponent("install-\(environment.id.uuidString).log")
@@ -455,30 +459,51 @@ final class Library {
             let pid = app.processIdentifier
             while kill(pid, 0) == 0 { try? await Task.sleep(for: .milliseconds(500)) }
             logger.info("installer ended")
-            // Some installers leave a helper or start what they installed; give them a moment.
-            try? await Task.sleep(for: .seconds(3))
-            logger.info("scanning for installed programs")
-            // Off the main thread: it reads folders on disk, one of them the Mac's Desktop.
-            let found = await Task.detached { InstalledProgramScanner.scan(prefix: folder, since: started) }.value
-            logger.info("shortcuts found after install: \(found.count)")
-            if found.isEmpty {
-                errorMessage = String(localized: "The installer finished but added no program to the Start menu. Open its folder in Environments to pick the program. If it said it does not support this version of Windows, it is made for x64 Windows only: look for the program's ARM64 (Windows on Arm) download, which also runs faster here.", bundle: AppLocale.bundle)
-                return
-            }
-            for item in found {
-                let facts = ProgramInspector.inspect(item.executable, engineModules: engineModules)
-                var program = add(item.executable, facts: facts, environment: environment, name: item.name)
-                if let p = program { await installRequirements(of: p, facts: facts) }
-                if let arguments = item.arguments, var p = program {
-                    p.arguments = arguments.split(separator: " ").map(String.init)
-                    try? database?.save(p)
-                    program = p
-                }
-            }
-            reload()
+            await addInstalled(to: environment, since: started)
         } catch {
             logger.error("install failed: \(String(describing: error), privacy: .public)")
             errorMessage = ErrorText.describe(error)
+        }
+    }
+
+    /// What an installer that ran in `environment` since `started` added to the Start menu.
+    private func addInstalled(to environment: EnvironmentRecord, since started: Date) async {
+        let folder = prefix(of: environment.id), bundleID = ShortcutAppBuilder.bundleID(for: environment.id)
+        // Some installers leave a helper or start what they installed; give them a moment.
+        try? await Task.sleep(for: .seconds(3))
+        logger.info("scanning for installed programs")
+        // Off the main thread: it reads folders on disk, one of them the Mac's Desktop.
+        let found = await Task.detached {
+            await InstalledProgramScanner.scan(prefix: folder, since: started) {
+                !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty
+            }
+        }.value
+        logger.info("shortcuts found after install: \(found.count)")
+        // One that ran again, to update or repair, may find its programs here already.
+        if found.isEmpty, !programs.contains(where: { $0.environmentID == environment.id }) {
+            errorMessage = String(localized: "The installer finished but added no program to the Start menu. Open its folder in Environments to pick the program. If it said it does not support this version of Windows, it is made for x64 Windows only: look for the program's ARM64 (Windows on Arm) download, which also runs faster here.", bundle: AppLocale.bundle)
+            return
+        }
+        for item in found where !programs.contains(where: { $0.executablePath == item.executable.path }) {
+            let facts = ProgramInspector.inspect(item.executable, engineModules: engineModules)
+            let program = add(item.executable, facts: facts, environment: environment, name: item.name)
+            if let p = program { await installRequirements(of: p, facts: facts) }
+            if let arguments = item.arguments, var p = program {
+                p.arguments = arguments.split(separator: " ").map(String.init)
+                try? database?.save(p)
+            }
+        }
+        reload()
+    }
+
+    /// An installer closed and opened again from its icon in the Dock, not from here, that ended.
+    private func installerEnded(bundleID: String, launchedAt: Date) {
+        guard let environment = environments.first(where: { ShortcutAppBuilder.bundleID(for: $0.id) == bundleID }),
+              !installing.contains(environment.id) else { return }
+        installing.insert(environment.id)
+        Task {
+            await addInstalled(to: environment, since: launchedAt)
+            installing.remove(environment.id)
         }
     }
 
@@ -834,7 +859,10 @@ final class Library {
 
     private func processEnded(_ pid: pid_t, bundleID: String?, launchedAt: Date?) {
         guard let item = running.first(where: { $0.id == pid }) else {
-            if let bundleID, let launchedAt { shortcutRunEnded(bundleID: bundleID, launchedAt: launchedAt) }
+            if let bundleID, let launchedAt {
+                shortcutRunEnded(bundleID: bundleID, launchedAt: launchedAt)
+                installerEnded(bundleID: bundleID, launchedAt: launchedAt)
+            }
             return
         }
         let steamGame = programs.first { $0.id == item.programID && $0.steamAppID != nil }

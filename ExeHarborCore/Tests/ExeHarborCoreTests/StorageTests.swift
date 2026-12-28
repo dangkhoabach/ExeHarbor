@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import ExeHarborCore
 
@@ -68,6 +69,29 @@ struct ShortcutTests {
         let found = InstalledProgramScanner.scan(prefix: prefix)
         #expect(found.map(\.name) == ["VLC media player"])
         #expect(found.first?.arguments == nil)
+    }
+
+    @Test func scannerWaitsWhileTheInstallerRuns() async throws {
+        let prefix = FileManager.default.temporaryDirectory.appendingPathComponent("eh-\(UUID().uuidString)")
+        let menu = prefix.appendingPathComponent("drive_c/ProgramData/Microsoft/Windows/Start Menu/Programs")
+        try FileManager.default.createDirectory(at: menu, withIntermediateDirectories: true)
+        let rounds = Mutex(0)
+        /// The installer runs all along (its last page started a program) and adds a program in the second and the third round.
+        let found = await InstalledProgramScanner.scan(prefix: prefix, since: .distantPast, every: .zero) {
+            let round = rounds.withLock { $0 += 1; return $0 }
+            if round == 2 || round == 3 {
+                try? Data().write(to: prefix.appendingPathComponent("drive_c/tool\(round).exe"))
+                try? Self.link(target: "C:\\tool\(round).exe", arguments: "").write(to: menu.appendingPathComponent("Tool \(round).lnk"))
+            }
+            return true
+        }
+        #expect(Set(found.map(\.name)) == ["Tool 2", "Tool 3"])
+        #expect(rounds.withLock { $0 } == 4)
+    }
+
+    @Test func scannerStopsWhenTheInstallerIsOver() async {
+        let prefix = FileManager.default.temporaryDirectory.appendingPathComponent("eh-\(UUID().uuidString)")
+        #expect(await InstalledProgramScanner.scan(prefix: prefix, since: .distantPast) { false }.isEmpty)
     }
 
     @Test func buildsAShortcutApp() throws {
