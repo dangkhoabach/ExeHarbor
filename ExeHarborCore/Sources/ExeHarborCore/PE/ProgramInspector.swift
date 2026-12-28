@@ -80,7 +80,7 @@ public enum ProgramInspector {
             machine: pe.machine,
             isGUI: pe.subsystem != .console,
             graphics: graphics,
-            installer: installerKind(pe, strings: strings, fileName: fileName),
+            installer: installerKind(pe, strings: strings, fileName: url.lastPathComponent),
             risks: risks(pe, siblings: siblings, scanNeighbours: isOwnFolder, antiCheat: antiCheat(for: url), engineModules: engineModules),
             drawsWithChromium: isOwnFolder && isChromium(siblings: siblings),
             importsD3D12: pe.imports.contains("d3d12.dll") || isOwnFolder && neighbourImports(in: folder, siblings: siblings).contains("d3d12.dll"),

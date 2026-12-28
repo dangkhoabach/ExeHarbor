@@ -290,6 +290,17 @@ struct ProgramInspectorTests {
         #expect(ProgramInspector.programsWithWritableCode(in: folder).contains("GameApp.exe"))
     }
 
+    @Test func anInstallerIsKnownByItsFileNameAlone() throws {
+        func facts(_ name: String) throws -> ProgramFacts {
+            ProgramInspector.inspect(try write(PEBuilder(), name: name, in: temp()))
+        }
+        for name in ["Aurora-Tool-Setup.exe", "aurora_1.2_x64-setup.exe", "Aurora Installer.exe", "setup.exe"] {
+            #expect(try facts(name).installer == .other, "\(name)")
+        }
+        #expect(try facts("Aurora-Tool-Setup.exe").name == "Aurora Tool")
+        #expect(try facts("aurora-1.2-x64.exe").installer == nil)
+    }
+
     @Test func readableNamesFromFileNames() {
         #expect(ProgramInspector.readableName(fromFileName: "vlc-3.0.24-win64") == "vlc")
         #expect(ProgramInspector.readableName(fromFileName: "Yaak_2026.9.1_x64-setup") == "Yaak")
