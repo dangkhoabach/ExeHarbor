@@ -1,4 +1,5 @@
 import Darwin
+import Foundation
 import Testing
 @testable import ExeHarborCore
 
@@ -30,5 +31,14 @@ import Testing
 
     @Test func readsItsOwnProcess() {
         #expect(ProcessArguments.of(getpid())?.first == CommandLine.arguments.first)
+    }
+
+    @Test func readsWhenAProcessStarted() throws {
+        let before = Date(), process = try Process.run(URL(fileURLWithPath: "/bin/sleep"), arguments: ["5"])
+        let started = try #require(ProcessArguments.startDate(of: process.processIdentifier))
+        #expect(started > before.addingTimeInterval(-0.1) && started <= Date())
+        process.terminate()
+        process.waitUntilExit()
+        #expect(ProcessArguments.startDate(of: process.processIdentifier) == nil)
     }
 }

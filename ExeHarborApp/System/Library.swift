@@ -38,6 +38,9 @@ final class Library {
         /// Its row in the launch history: the end goes to this launch, not to
         /// the program's latest one, which may be another start of it.
         let launchID: Int64?
+        /// Started from its shortcut (the Dock, Spotlight, Finder), not from here:
+        /// its log goes on after the runs before.
+        var fromShortcut = false
     }
 
     private(set) var engineState: EngineState = .checking
@@ -107,8 +110,8 @@ final class Library {
     private var steamWatcher: FolderWatcher?
     /// Games asked to run through Steam whose process has not shown yet, with the time they were asked.
     private var steamStarts: [UUID: Date] = [:]
-    /// The apps seen so far, to tell the new ones: the engine starts a game for Steam itself,
-    /// so macOS reports no launch for it, only a new running app.
+    /// The apps seen so far, to tell the new ones: a program opened from its shortcut, and a game,
+    /// which the engine starts for Steam itself, so macOS reports no launch for it, only a new running app.
     private var knownApps: Set<pid_t> = []
     private var appsObservation: NSKeyValueObservation?
 
@@ -143,6 +146,8 @@ final class Library {
     // MARK: - Engine
 
     func start() {
+        // What runs since before ExeHarbor opened.
+        for app in NSWorkspace.shared.runningApplications { follow(app, isNew: false) }
         if let layout = EngineInstaller.installed(descriptor, in: storage.engines) {
             useEngine(layout)
         } else {
@@ -833,12 +838,39 @@ final class Library {
         return built
     }
 
-    private func started(_ pid: pid_t, program: ProgramRecord, at date: Date, log: URL) {
-        let launchID = (try? database?.insert(LaunchRecord(programID: program.id, startedAt: date, logPath: log.path)))?.id
+    /// - Parameter isNew: false for one that ran before ExeHarbor opened. Its first window came before
+    ///   anyone looked, and it keeps its row in the history when it has one from the last time ExeHarbor
+    ///   was open (a Steam game's row is up to three minutes older than its process).
+    private func started(_ pid: pid_t, program: ProgramRecord, at date: Date, log: URL, fromShortcut: Bool = false, isNew: Bool = true) {
+        guard !running.contains(where: { $0.id == pid }) else { return }
+        let known = isNew ? nil : (try? database?.launches(of: program.id))?.first { launch in
+            launch.endedAt == nil && (-1...180).contains(date.timeIntervalSince(launch.startedAt))
+                && !running.contains { $0.launchID == launch.id }
+        }
+        let launch = known ?? (try? database?.insert(LaunchRecord(programID: program.id, startedAt: date, logPath: log.path)))
         running.append(Running(id: pid, programID: program.id, name: program.name, environmentID: program.environmentID,
-                               startedAt: date, launchID: launchID))
-        if launchID != nil { reload() }
-        watchFirstWindow(of: pid, program: program, since: date, launchID: launchID)
+                               startedAt: launch?.startedAt ?? date, launchID: launch?.id, fromShortcut: fromShortcut))
+        if launch != nil { reload() }
+        if isNew { watchFirstWindow(of: pid, program: program, since: date, launchID: launch?.id) }
+    }
+
+    /// An app that turns out to be a program of the library, not started from here.
+    private func follow(_ app: NSRunningApplication, isNew: Bool) {
+        if let game = steamGame(of: app) {
+            gameAppeared(app.processIdentifier, game: game, isNew: isNew)
+        } else {
+            shortcutAppeared(app.processIdentifier, bundleID: app.bundleIdentifier, launchedAt: app.launchDate, isNew: isNew)
+        }
+    }
+
+    /// A program opened from its shortcut is a run like one started from here, which its launch adds
+    /// itself. Not a Steam game's shortcut, which only opens Steam's, nor a second Steam, which hands
+    /// the game to the first and ends.
+    func shortcutAppeared(_ pid: pid_t, bundleID: String?, launchedAt: Date?, isNew: Bool = true) {
+        guard let program = programs.first(where: { ShortcutAppBuilder.bundleID(for: $0.id) == bundleID }),
+              program.steamAppID == nil, !starting.contains(program.id),
+              !program.isSteamClient || !isRunning(program: program) else { return }
+        started(pid, program: program, at: launchedAt ?? Date(), log: logFile(of: program), fromShortcut: true, isNew: isNew)
     }
 
     /// The first window of a launch, for its history; then the tile stops saying it starts. For a
@@ -857,7 +889,7 @@ final class Library {
         }
     }
 
-    private func processEnded(_ pid: pid_t, bundleID: String?, launchedAt: Date?) {
+    func processEnded(_ pid: pid_t, bundleID: String?, launchedAt: Date?) {
         guard let item = running.first(where: { $0.id == pid }) else {
             if let bundleID, let launchedAt {
                 shortcutRunEnded(bundleID: bundleID, launchedAt: launchedAt)
@@ -887,13 +919,18 @@ final class Library {
               let launch = try? database?.launch(launchID), launch.endedAt == nil else { return }
         try? database?.setEnded(launch: launchID, at: Date())
         // Gone within seconds without a window: say so, instead of nothing happening. Not for a
-        // Steam game, which has no diagnostics run of its own and whose launcher may end so.
+        // Steam game, which has no diagnostics run of its own and whose launcher may end so, nor for
+        // one opened from its shortcut, away from here.
         let program = programs.first { $0.id == item.programID }
-        if launch.firstWindowMs == nil, Date().timeIntervalSince(launch.startedAt) < 15, steamGame == nil {
-            if let program, retriesWithoutNoExecute(program, log: launch.logPath) || retriesWithWined3d(program, log: launch.logPath) { return }
-            errorMessage = String(localized: "\(item.name) closed right after it started, without showing a window. Open it in Programs and choose Run with Diagnostics to see why.", bundle: AppLocale.bundle)
+        let marker = item.fromShortcut ? program.map(logMarker) : nil
+        if launch.firstWindowMs == nil || item.fromShortcut, Date().timeIntervalSince(launch.startedAt) < 15, steamGame == nil {
+            if let program, retriesWithoutNoExecute(program, log: launch.logPath, from: marker)
+                || retriesWithWined3d(program, log: launch.logPath, from: marker) { return }
+            if !item.fromShortcut {
+                errorMessage = String(localized: "\(item.name) closed right after it started, without showing a window. Open it in Programs and choose Run with Diagnostics to see why.", bundle: AppLocale.bundle)
+            }
         }
-        if let program, steamGame == nil { retriesWithWined3dLater(program, log: launch.logPath) }
+        if let program, steamGame == nil { retriesWithWined3dLater(program, log: launch.logPath, from: marker) }
     }
 
     /// A 32-bit program that crashed at once running code from memory it had not made
@@ -950,17 +987,20 @@ final class Library {
         return text
     }
 
-    /// A program started from its shortcut (the Dock, Spotlight, Finder), not from here, that ended:
-    /// within seconds, the checks of a start from here; later, the one for what it started.
-    /// macOS lists such a process only once the engine's Mac driver starts, so one that crashed
-    /// before is seen only as it ends. Its log goes on after the runs before; this
-    /// run's lines start at the engine's line for its program. Not Steam, whose shortcut a game's
+    /// Where the lines of a program's last run start in a log that goes on after the runs before:
+    /// at the engine's line for its program.
+    private func logMarker(_ program: ProgramRecord) -> String { "compatdb: \(program.executable.lastPathComponent) [" }
+
+    /// A program started from its shortcut (the Dock, Spotlight, Finder), not from here, that ended
+    /// before it was seen running: within seconds, the checks of a start from here; later, the one
+    /// for what it started. macOS lists such a process only once the engine's Mac driver starts, so
+    /// one that crashed before is seen only as it ends. Not Steam, whose shortcut a game's
     /// opens again to hand it the game, and which then ends.
     private func shortcutRunEnded(bundleID: String, launchedAt: Date) {
         guard let program = programs.first(where: { ShortcutAppBuilder.bundleID(for: $0.id) == bundleID }),
               program.steamAppID == nil, !program.isSteamClient, !starting.contains(program.id) else { return }
         SaveKeeper.shared.runEnded(program.id, from: launchedAt)
-        let log = logFile(of: program).path, marker = "compatdb: \(program.executable.lastPathComponent) ["
+        let log = logFile(of: program).path, marker = logMarker(program)
         if Date().timeIntervalSince(launchedAt) < 15,
            retriesWithoutNoExecute(program, log: log, from: marker) || retriesWithWined3d(program, log: log, from: marker) { return }
         retriesWithWined3dLater(program, log: log, from: marker)
@@ -1091,9 +1131,7 @@ final class Library {
         let apps = NSWorkspace.shared.runningApplications
         let fresh = apps.filter { !knownApps.contains($0.processIdentifier) }
         knownApps = Set(apps.map(\.processIdentifier))
-        for app in fresh {
-            if let game = steamGame(of: app) { gameAppeared(app.processIdentifier, game: game) }
-        }
+        for app in fresh { follow(app, isNew: true) }
     }
 
     /// The Steam game in the library whose folder holds the program an app of the engine runs.
@@ -1109,14 +1147,15 @@ final class Library {
 
     /// One run a game, however it was started (here, in Steam, from its shortcut), followed in its
     /// newest process: a game's launcher may start the game and end before it, or wait for it.
-    private func gameAppeared(_ pid: pid_t, game: ProgramRecord) {
+    private func gameAppeared(_ pid: pid_t, game: ProgramRecord, isNew: Bool = true) {
         if let index = running.firstIndex(where: { $0.programID == game.id }) {
             let item = running[index]
             running[index] = Running(id: pid, programID: item.programID, name: item.name, environmentID: item.environmentID,
                                      startedAt: item.startedAt, launchID: item.launchID)
             return
         }
-        started(pid, program: game, at: steamStarts.removeValue(forKey: game.id) ?? Date(), log: logFile(of: game))
+        started(pid, program: game, at: steamStarts.removeValue(forKey: game.id) ?? ProcessArguments.startDate(of: pid) ?? Date(),
+                log: logFile(of: game), isNew: isNew)
     }
 
     /// Each Steam game's own frame rate limit and Performance Overlay, for Steam's rules file.

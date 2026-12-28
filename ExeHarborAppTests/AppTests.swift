@@ -156,6 +156,57 @@ struct AppTests {
         #expect(Library.opening("/x/New.exe", programs: [tool, other], running: running) == .inspect)
     }
 
+    /// The library of the tests, empty again afterwards.
+    private func withPrograms(_ programs: [ProgramRecord], _ body: (Library, AppDatabase) throws -> Void) throws {
+        let library = Library.shared, database = try #require(library.database)
+        let environment = EnvironmentRecord(name: "Default", engine: "e", isDefault: true)
+        try database.save(environment)
+        for var program in programs {
+            program.environmentID = environment.id
+            try database.save(program)
+        }
+        library.reload()
+        defer {
+            try? database.deleteEnvironment(environment.id)
+            library.reload()
+        }
+        try body(library, database)
+    }
+
+    @Test func aProgramOpenedFromItsShortcutIsRunning() throws {
+        let tool = program("Tool"), game = program("Game", steam: 7), id = { ShortcutAppBuilder.bundleID(for: $0) }
+        let steam = ProgramRecord(environmentID: UUID(), name: "Steam", executablePath: "/x/Steam/steam.exe", company: "Valve Corporation")
+        try withPrograms([tool, game, steam]) { library, database throws in
+            let opened = Date().addingTimeInterval(-60)
+            library.shortcutAppeared(900_001, bundleID: id(tool.id), launchedAt: opened)
+            library.shortcutAppeared(900_001, bundleID: id(tool.id), launchedAt: opened)   // the same one
+            library.shortcutAppeared(900_002, bundleID: id(game.id), launchedAt: opened)   // only opens Steam's
+            library.shortcutAppeared(900_003, bundleID: id(steam.id), launchedAt: opened)
+            library.shortcutAppeared(900_004, bundleID: id(steam.id), launchedAt: opened)   // hands over to the first
+            library.shortcutAppeared(900_005, bundleID: "com.example.other", launchedAt: opened)
+            library.shortcutAppeared(900_006, bundleID: nil, launchedAt: nil)
+            #expect(library.running.map(\.id) == [900_001, 900_003] && library.isRunning(program: tool))
+            #expect(try database.launchCount(of: tool.id) == 1)
+            for pid in [900_001, 900_003] as [pid_t] { library.processEnded(pid, bundleID: nil, launchedAt: nil) }
+            #expect(library.running.isEmpty && library.errorMessage == nil)
+            #expect(try database.launches(of: tool.id).first?.endedAt != nil)
+        }
+    }
+
+    @Test func aProgramThatRanBeforeTheAppOpenedKeepsItsRow() throws {
+        let tool = program("Tool"), id = ShortcutAppBuilder.bundleID(for: tool.id)
+        try withPrograms([tool]) { library, database throws in
+            let asked = Date().addingTimeInterval(-600)
+            let launch = try database.insert(LaunchRecord(programID: tool.id, startedAt: asked))
+            library.shortcutAppeared(900_011, bundleID: id, launchedAt: asked.addingTimeInterval(2), isNew: false)
+            library.shortcutAppeared(900_012, bundleID: id, launchedAt: asked.addingTimeInterval(300), isNew: false)   // a later start of its own
+            #expect(library.running.first?.launchID == launch.id)
+            #expect(try database.launchCount(of: tool.id) == 2)
+            for pid in [900_011, 900_012] as [pid_t] { library.processEnded(pid, bundleID: nil, launchedAt: nil) }
+            #expect(library.running.isEmpty)
+        }
+    }
+
     @Test func aSecondCopyIsOfferedForProgramsThatCanRunTwice() {
         #expect(program("Tool").opensMoreThanOnce)
         #expect(!program("Game", steam: 7).opensMoreThanOnce)

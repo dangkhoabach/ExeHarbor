@@ -14,6 +14,14 @@ public enum ProcessArguments {
         return parse(Array(buffer.prefix(size)))
     }
 
+    /// When a process started. macOS gives a launch date only for apps it opened itself.
+    public static func startDate(of pid: pid_t) -> Date? {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
+        return Date(timeIntervalSince1970: Double(info.pbi_start_tvsec) + Double(info.pbi_start_tvusec) / 1_000_000)
+    }
+
     /// The layout: argc as a 32-bit integer, the executable's path, NULs up
     /// to the arguments, then argc NUL-terminated arguments.
     static func parse(_ bytes: [UInt8]) -> [String]? {
