@@ -289,8 +289,14 @@ struct BottleImportTests {
         let read = try await measure("report") { report = try await made.report(engineModules: ["kernel32.dll"]) }
         let found = try #require(report)
         #expect(found.files.files > 200_040 && found.files.bytes > 50_000_000_000)
-        #expect(found.registryKeys == 5000 && found.programs.count == 20)
-        #expect(read.time < .seconds(3) && read.memory < 150_000_000)
+        #expect(found.registryKeys == 5000 && found.programs.count == 23)      // Three of them without a pin.
+        // The limit is for the build people get: `swift test -c release -Xswiftc -enable-testing`.
+        #if DEBUG
+        let limit = Duration.seconds(8)
+        #else
+        let limit = Duration.seconds(3)
+        #endif
+        #expect(read.time < limit && read.memory < 150_000_000)
 
         func free() throws -> Int {
             sync()

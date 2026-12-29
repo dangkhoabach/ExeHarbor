@@ -89,10 +89,6 @@ public enum SteamLibrary {
     /// anti-cheat services, crash handlers, uninstallers). Nil for an app that
     /// has none, such as Steam's own redistributables.
     public static func mainExecutable(in folder: URL) -> URL? {
-        let skippedFolders: Set<String> = ["_commonredist", "commonredist", "redist", "redistributable", "redistributables",
-                                           "directx", "vcredist", "dotnet", "battleye", "easyanticheat", "installer", "installers",
-                                           "prerequisites", "prereqs", "support"]
-        let skippedNames = ["unins", "crash", "setup", "redist", "dxsetup", "beservice", "easyanticheat", "cleanup", "report"]
         guard let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.fileSizeKey, .isDirectoryKey],
                                                           options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return nil }
         var best: (url: URL, size: Int)?
@@ -109,6 +105,20 @@ public enum SteamLibrary {
         }
         return best?.url
     }
+
+    /// The same out of a list of the `.exe` files in the folder, by their path in it.
+    static func mainExecutable(among files: [(path: String, bytes: Int)]) -> String? {
+        files.filter { file in
+            let parts = file.path.lowercased().split(separator: "/").map(String.init)
+            return parts.count <= 4 && file.bytes > 0 && !parts.contains { $0.hasPrefix(".") } && skippedFolders.isDisjoint(with: parts.dropLast())
+                && !skippedNames.contains(where: parts[parts.count - 1].contains)
+        }.max { $0.bytes < $1.bytes }?.path
+    }
+
+    private static let skippedFolders: Set<String> = ["_commonredist", "commonredist", "redist", "redistributable", "redistributables",
+                                                      "directx", "vcredist", "dotnet", "battleye", "easyanticheat", "installer", "installers",
+                                                      "prerequisites", "prereqs", "support"]
+    private static let skippedNames = ["unins", "crash", "setup", "redist", "dxsetup", "beservice", "easyanticheat", "cleanup", "report"]
 
     // MARK: - KeyValues text
 

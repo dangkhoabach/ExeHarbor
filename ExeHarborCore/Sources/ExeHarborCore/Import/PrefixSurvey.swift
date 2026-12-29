@@ -60,6 +60,8 @@ public struct PrefixSurvey: Sendable, Equatable {
     private(set) var ownLinks: [String] = []
     /// Folders in the items with so many files that copying one in a single step takes long.
     private(set) var bigFolders: Set<String> = []
+    /// The `.exe` files in the items, by their path in the prefix.
+    private(set) var executables: [(path: String, bytes: Int)] = []
     /// The names of the profile folder in the prefix and in the environment.
     public private(set) var profile: (old: String, new: String)
 
@@ -118,6 +120,9 @@ public struct PrefixSurvey: Sendable, Equatable {
         }
         return known
     }()
+    /// Whether a file is Windows' own, by its path in `drive_c` in lowercase.
+    static func isWindows(_ path: String) -> Bool { known.contains { $0.value == .windows && path.hasPrefix($0.key + "/") } }
+
     /// What is taken from inside of those.
     private static let taken = ["windows/fonts", "programdata/microsoft/windows/start menu", "users/*/appdata/roaming/microsoft/windows/start menu"]
 
@@ -198,8 +203,12 @@ public struct PrefixSurvey: Sendable, Equatable {
         while let entry = fts_read(walk) {
             switch Int32(entry.pointee.fts_info) {
             case FTS_F:
+                let bytes = Int(entry.pointee.fts_statp.pointee.st_size)
                 item.files += 1
-                item.bytes += Int(entry.pointee.fts_statp.pointee.st_size)
+                item.bytes += bytes
+                if entry.pointee.fts_pathlen > 4, strcasecmp(entry.pointee.fts_path + Int(entry.pointee.fts_pathlen) - 4, ".exe") == 0 {
+                    executables.append((path(entry), bytes))
+                }
             case FTS_D:
                 try Task.checkCancellation()
                 open.append((item.files, 0))

@@ -100,6 +100,8 @@ struct WineRegistryFile {
 
     /// What programs registered with Windows in `prefix`, which stays behind: types of files and
     /// parts for other programs, and services. By name, without what an environment has from the start.
+    /// Of the types only those that name a file outside of Windows' own folders: every version of
+    /// Wine registers other ones of its own.
     static func registrations(of prefix: URL, leavingOut template: URL) throws -> (types: [String], services: [String]) {
         let here = try registrations(of: prefix), new = try registrations(of: template)
         return (here.types.filter { new.types[$0.key] == nil }.values.sorted(), here.services.filter { new.services[$0.key] == nil }.values.sorted())
@@ -111,22 +113,32 @@ struct WineRegistryFile {
         for hive in Hive.allCases {
             let file: WineRegistryFile
             do { file = try WineRegistryFile(hive, of: prefix) } catch CocoaError.fileReadNoSuchFile { continue }
+            var type = ""
             try file.read { key in
                 let parts = key.split(separator: "\\").filter { $0.lowercased() != "wow6432node" }, place = parts.prefix(3).map { $0.lowercased() }
                 guard parts.count > 2 else { return false }
                 if place.starts(with: ["software", "classes"]) {
                     // Those with a number for a name are one level down.
                     let isNumbered = ["clsid", "interface", "typelib", "appid"].contains(place[2])
-                    guard !isNumbered || parts.count > 3 else { return false }
-                    let name = parts[2...(isNumbered ? 3 : 2)].joined(separator: "\\")
-                    types[name.lowercased()] = name
+                    guard !isNumbered || parts.count > 3, place[2] != "installer" else { return false }     // What Windows Installer notes for itself.
+                    type = parts[2...(isNumbered ? 3 : 2)].joined(separator: "\\")
+                    return types[type.lowercased()] == nil
                 } else if place[0] == "system", place[1].hasPrefix("controlset"), place[2] == "services", parts.count > 3 {
                     services[parts[3].lowercased()] = String(parts[3])
                 }
                 return false
-            } value: { _, _, _ in }
+            } value: { _, kind, bytes in
+                if kind == 1 || kind == 2, bytes.contains(0x3A), isOutsideWindows(units(bytes)) { types[type.lowercased()] = type }
+            }
         }
         return (types, services)
+    }
+
+    /// Whether a text names a file on a drive that is not Windows' own.
+    private static func isOutsideWindows(_ text: [UInt16]) -> Bool {
+        guard let colon = text.indices.dropFirst().first(where: { text[$0] == 0x3A && text.dropFirst($0 + 1).first == 0x5C }) else { return false }
+        let path = String(decoding: text[(colon - 1)...], as: UTF16.self).lowercased().replacingOccurrences(of: "\\", with: "/")
+        return !path.hasPrefix("c:/") || !PrefixSurvey.isWindows(String(path.dropFirst(3)))
     }
 
     private func groups() throws -> Set<String> {

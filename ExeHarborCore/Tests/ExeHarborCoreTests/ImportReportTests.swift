@@ -178,6 +178,8 @@ struct ImportReportTests {
         // Without DXVK switched on, its files are ones somebody put there.
         try WhiskyFixture.write([:], to: made.bottle.appendingPathComponent("Metadata.plist"))
         #expect(try await made.report().files.foreignFiles == ["system32/d3d11.dll", "system32/example.dll", "syswow64/d3d9.dll", "syswow64/example32.ocx"])
+        try made.inBottle("winetricks.log", Data("dxvk1103\n".utf8))
+        #expect(try await made.report().files.foreignFiles == ["system32/example.dll", "syswow64/example32.ocx"])
     }
 
     @Test func programsOfEveryKind() async throws {
@@ -220,6 +222,24 @@ struct ImportReportTests {
                                            .init(program: "other.exe", kind: .arguments(["-x"]))])
         #expect(report.unreadableSettings == ["Broken.exe.plist"])
         #expect(!"\(report)".contains("secret-value"))
+    }
+
+    /// As in a bottle Whisky has opened: the shortcuts are gone, and not every program is pinned.
+    @Test func programsWithoutAPinOrShortcut() async throws {
+        let made = try Typical()
+        defer { made.remove() }
+        for (path, name) in ["Program Files/Example App/example.exe": "Example App", "Program Files/Example App/unins000.exe": "Uninstall",
+                             "Program Files (x86)/Example Company/Editor/bin/edit.exe": "Editor", "Games/Harbor/harbor.exe": "Harbor", "Games/Lantern/lantern.exe": "Lantern",
+                             "Portable/tool.exe": "Tool", "Portable/more/other.exe": "Other", "users/crossover/AppData/Local/Programs/Chat/chat.exe": "Chat",
+                             "Program Files/Hidden/hidden.exe": "Hidden", "Program Files/Common Files/Example/helper.exe": "Helper"] {
+            // The largest is the main one.
+            try made.inBottle("drive_c/" + path, Typical.exe(name) + Data(count: name == "Other" ? 0 : 1000))
+        }
+        try made.inBottle("drive_c/Program Files/Data only/readme.txt")
+        func address(_ path: String) -> [String: Any] { WhiskyFixture.address(made.bottle.appendingPathComponent("drive_c/" + path)) }
+        try WhiskyFixture.write(["info": ["pins": [["name": "My game", "url": address("Games/Harbor/harbor.exe")]], "blocklist": [address("Program Files/Hidden/hidden.exe")]]],
+                                to: made.bottle.appendingPathComponent("Metadata.plist"))
+        #expect(try await made.report().programs.map(\.name) == ["My game", "Lantern", "Tool", "Example App", "Editor", "Chat"])
     }
 
     @Test func steamAndItsGames() async throws {
@@ -275,15 +295,30 @@ struct ImportReportTests {
         [Software\\Classes\\.example] 1
         @="Example.File"
 
-        [Software\\Classes\\.example\\ShellNew] 1
+        [Software\\Classes\\Example.File\\shell\\open\\command] 1
+        @="\"C:\\Program Files\\Example App\\example.exe\" \"%1\""
 
         [Software\\Classes\\.TXT] 1
+        "command"="C:\\Program Files\\Example App\\example.exe"
+
+        [Software\\Classes\\Installer\\Products\\0A] 1
+        "LastUsedSource"="n;1;C:\\Downloads\\"
 
         [Software\\Classes\\CLSID] 1
 
         [Software\\Classes\\CLSID\\{0A}\\InprocServer32] 1
+        @="C:\\Program Files\\Example App\\part.dll"
 
         [Software\\Classes\\Wow6432Node\\CLSID\\{0a}] 1
+
+        [Software\\Classes\\CLSID\\{0B}\\InprocServer32] 1
+        @=str(2):"C:\\Windows\\system32\\part of another wine.dll"
+
+        [Software\\Classes\\giffile\\shell\\open\\command] 1
+        @="\"C:\\Program Files\\Internet Explorer\\iexplore.exe\" -nohome"
+
+        [Software\\Classes\\.avi] 1
+        "Content Type"="video/avi"
 
         [System\\ControlSet001\\Services\\ExampleUpdater\\Parameters] 1
 
@@ -292,7 +327,7 @@ struct ImportReportTests {
         """#.utf8))
         try Data("WINE REGISTRY Version 2\n\n[Software\\\\Classes\\\\.txt] 1\n\n[System\\\\ControlSet001\\\\Services\\\\Eventlog] 1\n".utf8).write(to: made.template.appendingPathComponent("system.reg"))
         report = try await made.report()
-        #expect(report.registrations == [".example", "CLSID\\{0a}"] && report.services == ["ExampleUpdater"])
+        #expect(report.registrations == [".TXT", "CLSID\\{0A}", "Example.File"] && report.services == ["ExampleUpdater"])
         #expect(report.settings == [.windowsVersion("win7"), .sync("esync"), .avx, .metalHUD, .metalTrace, .rayTracing, .dxvk])
         #expect(report.components.map(\.name) == ["vcrun2019", "corefonts", "d3dcompiler_47", "dotnet48", "win10"])
         #expect(report.components.filter { !$0.isCovered }.map(\.name) == ["d3dcompiler_47", "win10"])

@@ -14,7 +14,7 @@ public struct ImportReport: Sendable {
             case staysBehind
         }
 
-        /// The name the user gave it, or the one of its shortcut.
+        /// The name the user gave it, the one of its shortcut, or its own.
         public var name: String
         public var file: URL
         public var place: Place
@@ -52,7 +52,8 @@ public struct ImportReport: Sendable {
     }
 
     public var files: PrefixSurvey
-    /// Pinned programs, the ones in the Start menu, and Steam with its games.
+    /// Pinned programs, the ones in the Start menu, Steam with its games, and the main program of
+    /// each folder that comes over and has none of those.
     public var programs: [Program]
     /// Pins whose file is gone.
     public var gonePrograms: [String]
@@ -79,14 +80,13 @@ public struct ImportReport: Sendable {
         async let survey = PrefixSurvey(of: bottle.folder, into: template)
         async let registry = Self.registry(of: bottle.folder, into: template)
         async let registered = WineRegistryFile.registrations(of: bottle.folder, leavingOut: template)
-        async let found = Self.programs(in: bottle, engineModules: engineModules)
 
         files = try await survey
         (registryKeys, unmovedValues, retina) = try await registry
         (registrations, services) = try await registered
         programs = []
         let folder = bottle.folder.resolvingSymlinksInPath().path + "/"
-        for var program in await found {
+        for var program in await Self.programs(in: bottle, files: files, engineModules: engineModules) {
             if program.file.path.lowercased().hasPrefix(folder.lowercased()) {
                 program.place = files.destination(of: String(program.file.path.dropFirst(folder.count))).map { .environment($0) } ?? .staysBehind
             }
@@ -104,8 +104,8 @@ public struct ImportReport: Sendable {
         }
         unreadableSettings = bottle.unreadableSettings
         components = Self.components(of: bottle.folder)
-        // Whisky put these four there itself.
-        if bottle.settings.dxvk {
+        // Whisky put these four there itself, or winetricks did.
+        if bottle.settings.dxvk || components.contains(where: { $0.name.hasPrefix("dxvk") }) {
             let dxvk = ["dxgi.dll", "d3d9.dll", "d3d10core.dll", "d3d11.dll"]
             files.foreignFiles.removeAll { file in dxvk.contains { file.hasSuffix("/" + $0) } }
         }
@@ -113,7 +113,19 @@ public struct ImportReport: Sendable {
 
     // MARK: - Programs
 
-    private static func programs(in bottle: WhiskyBottle, engineModules: Set<String>) async -> [Program] {
+    /// The folders that come over and hold one program each.
+    private static func programFolders(in files: PrefixSurvey, of bottle: WhiskyBottle) -> [String] {
+        let fm = FileManager.default, local = "drive_c/users/\(files.profile.old)/AppData/Local/Programs".lowercased()
+        return files.items.flatMap { item -> [String] in
+            let path = item.path.lowercased(), parent = (path as NSString).deletingLastPathComponent
+            if ["drive_c/program files", "drive_c/program files (x86)", local].contains(parent) { return [item.path] }
+            guard parent == "drive_c" || path == local, let names = try? fm.contentsOfDirectory(atPath: bottle.folder.appendingPathComponent(item.path).path).sorted() else { return [] }
+            // A folder such as `C:\Games` has one in it for each.
+            return names.contains { $0.lowercased().hasSuffix(".exe") } ? [item.path] : names.map { item.path + "/" + $0 }
+        }
+    }
+
+    private static func programs(in bottle: WhiskyBottle, files: PrefixSurvey, engineModules: Set<String>) async -> [Program] {
         var found: [(name: String, file: URL, arguments: [String]?, steamAppID: Int?)] = []
         func add(_ name: String, _ file: URL, _ arguments: [String]? = nil) {
             let file = file.resolvingSymlinksInPath()
@@ -121,7 +133,7 @@ public struct ImportReport: Sendable {
             found.append((name, file, arguments, nil))
         }
         for pin in bottle.programs { add(pin.name, pin.file) }
-        // Whisky makes a pin of each shortcut and deletes it. What an installer added since is still there.
+        // Whisky deletes the shortcuts of a bottle it opens. What an installer added since is still there.
         for program in InstalledProgramScanner.scan(prefix: bottle.folder) {
             add(program.name, program.executable, program.arguments?.split(separator: " ").map(String.init))
         }
@@ -135,6 +147,15 @@ public struct ImportReport: Sendable {
                 guard let file = SteamLibrary.mainExecutable(in: game.folder) else { continue }
                 found.append((game.name, file.resolvingSymlinksInPath(), nil, game.appID))
             }
+        }
+
+        for folder in programFolders(in: files, of: bottle).map({ $0 + "/" }) {
+            let inside = files.executables.filter { $0.path.hasPrefix(folder) }.map { (path: String($0.path.dropFirst(folder.count)), bytes: $0.bytes) }
+            guard let main = SteamLibrary.mainExecutable(among: inside) else { continue }
+            let whole = bottle.folder.appendingPathComponent(folder).resolvingSymlinksInPath(), file = whole.appendingPathComponent(main)
+            guard !found.contains(where: { $0.file.path.lowercased().hasPrefix(whole.path.lowercased() + "/") }) else { continue }
+            let facts = ProgramInspector.inspect(file, engineModules: engineModules)
+            if facts.isGUI, facts.installer == nil { add(facts.name, file) }
         }
 
         let settings = Dictionary(bottle.programSettings.map { ($0.key.lowercased(), $0.value.arguments) }) { first, _ in first }
