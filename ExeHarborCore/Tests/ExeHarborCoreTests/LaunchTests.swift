@@ -55,7 +55,7 @@ struct CompatTests {
         #expect(db.rules(for: ProgramIdentity(fileName: "GTA5.exe")).isEmpty)
         // GTA V Enhanced draws with Mullion, on an engine that has it: an earlier one does not start with its name.
         let mullion = "exe=steam:3240220;product=Grand Theft Auto V;dxgi=dxmt-mullion"
-        let new = try CompatDatabase(json: Data(contentsOf: url), engine: .mach9v090)
+        let new = try CompatDatabase(json: Data(contentsOf: url), engine: .mach9v091)
         #expect(new.steamRules.split(separator: "\n").map(String.init).contains(mullion))
         #expect(new.direct3D12Driver(steamAppID: 3240220) == .mullion)
         #expect(new.direct3D12Driver(steamAppID: 271590) == nil)
@@ -77,7 +77,7 @@ struct LaunchPlanTests {
     @Test func theDriverForDirect3D12() {
         let game = ProgramFacts(name: "Game", isGUI: true, graphics: [.direct3D12], installer: nil, risks: [])
         func plan(_ facts: ProgramFacts, _ overrides: UserOverrides, rules: [CompatRule] = [],
-                  engine: EngineDescriptor = .mach9v090) -> LaunchPlan {
+                  engine: EngineDescriptor = .mach9v091) -> LaunchPlan {
             LaunchPlanner.plan(for: exe, facts: facts, rules: rules, overrides: overrides, engine: engine)
         }
         func compatdb(_ plan: LaunchPlan) -> String? {
@@ -240,13 +240,13 @@ struct AdapterTests {
         let old = LaunchPlanner.plan(for: obsidian, facts: chromium, rules: [], engine: .mach9v040)
         #expect(old.drawsWithChromium && old.chromiumGPUInProcess)
         #expect(old.reasons.contains { $0.value == "--in-process-gpu --no-sandbox" })
-        let new = LaunchPlanner.plan(for: obsidian, facts: chromium, rules: [], engine: .mach9v090)
+        let new = LaunchPlanner.plan(for: obsidian, facts: chromium, rules: [], engine: .mach9v091)
         #expect(new.drawsWithChromium && !new.chromiumGPUInProcess)
         #expect(new.reasons.contains { $0.value == "--no-sandbox" })
         chromium.drawsWithChromium = false
         #expect(!LaunchPlanner.plan(for: obsidian, facts: chromium, rules: [], engine: .mach9v040).drawsWithChromium)
         #expect(!EngineDescriptor.mach9v040.drawsIntoOtherProcessesWindows)
-        #expect(EngineDescriptor.mach9v090.drawsIntoOtherProcessesWindows)
+        #expect(EngineDescriptor.mach9v091.drawsIntoOtherProcessesWindows)
     }
 
     @Test func d3d12IsHiddenFromProgramsThatCanDrawAnotherWay() {
