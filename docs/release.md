@@ -8,9 +8,11 @@ Builds are signed with an **Apple Development** certificate (a free Personal Tea
 `83829K9Z69`), not Developer ID, and are not notarized. On another Mac the first launch needs
 System Settings › Privacy & Security › **Open Anyway**.
 
-ExeHarbor asks for no permission (no Accessibility, Screen Recording or Keychain item), so the
-certificate matters for one thing: every release carries the same Team ID, which keeps the
-embedded Sparkle framework's library validation and Sparkle's own checks consistent.
+ExeHarbor asks for no permission of its own accord (no Accessibility, Screen Recording or Keychain
+item). macOS may ask whether it can read another app's data when the user looks for the bottles of
+Whisky; `NSAppDataUsageDescription` says why. The certificate matters for one more thing: every
+release carries the same Team ID, which keeps the embedded Sparkle framework's library validation
+and Sparkle's own checks consistent.
 `release.sh` refuses any other identity and checks the Team ID of the result.
 
 ## One-time setup

@@ -41,6 +41,26 @@ enum ErrorText {
                 let text = String(status)
                 return String(localized: "\(name) did not install (status \(text)).", bundle: b)
             }
+        case let failure as ImportFailure:
+            switch failure {
+            case .running:
+                return String(localized: "Quit Whisky and its programs first.", bundle: b)
+            case .notEnoughSpace(let needed, let available):
+                let n = ByteCountFormatter.string(fromByteCount: needed, countStyle: .file)
+                let a = ByteCountFormatter.string(fromByteCount: available, countStyle: .file)
+                return String(localized: "The import needs \(n) free on this disk; \(a) is free.", bundle: b)
+            case .copy(let path, ENOSPC):
+                return String(localized: "The disk is full. It stopped at \(path).", bundle: b)
+            case .copy(let path, let code):
+                return String(localized: "\(path) could not be copied: \(String(cString: strerror(code)))", bundle: b)
+            }
+        case let failure as WhiskyBottle.Failure:
+            switch failure {
+            case .unknownVersion(let version):
+                return String(localized: "It was made by a version of Whisky that ExeHarbor does not know (\(version)).", bundle: b)
+            case .unreadable(let file):
+                return String(localized: "Its file \(file) cannot be read.", bundle: b)
+            }
         case let failure as BenchRunner.Failure:
             switch failure {
             case .noResult(let runtime):

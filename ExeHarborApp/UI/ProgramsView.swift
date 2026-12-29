@@ -15,6 +15,7 @@ struct ProgramsView: View {
     @State private var removing: ProgramRecord?
     @State private var height: CGFloat = 0
     @FocusState private var gridFocused: Bool
+    @AppStorage("whisky.hidesInvitation") private var hidesInvitation = false
 
     private var shown: [ProgramRecord] {
         search.isEmpty ? library.programs : library.programs.filter { $0.name.localizedCaseInsensitiveContains(search) }
@@ -25,7 +26,7 @@ struct ProgramsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     HarborView()
-                    if !library.programs.isEmpty { programs }
+                    if !library.programs.isEmpty { programs } else if !hidesInvitation, WhiskyImport.leftTraces { invitation }
                     DropArea(isTargeted: isTargeted, isLibraryEmpty: library.programs.isEmpty)
                 }
                 .padding(.horizontal, 22).padding(.top, 8).padding(.bottom, 22)
@@ -73,6 +74,25 @@ struct ProgramsView: View {
             files.forEach(library.open)
             return !files.isEmpty
         } isTargeted: { isTargeted = $0 }
+    }
+
+    /// For someone who comes from Whisky and has no program here yet.
+    private var invitation: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "shippingbox").font(.system(size: 22)).foregroundStyle(Palette.accentText).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Coming from Whisky?").font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.text)
+                Text("Bring your programs and saves with you.").font(.system(size: 12.5)).foregroundStyle(Palette.mutedText)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Import from Whisky…") { WhiskyImport.shared.present() }.secondaryButton()
+            Button { hidesInvitation = true } label: {
+                Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).frame(width: 24, height: 24).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).foregroundStyle(Palette.mutedText).help(Text("Hide")).accessibilityLabel(Text("Hide"))
+        }
+        .padding(.vertical, 13).padding(.leading, 16).padding(.trailing, 10)
+        .card()
     }
 
     @ViewBuilder private var programs: some View {

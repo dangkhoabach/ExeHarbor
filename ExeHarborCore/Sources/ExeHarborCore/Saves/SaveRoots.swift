@@ -36,10 +36,12 @@ public enum SaveRoots {
         }
     }
 
+    /// Without links: one is a second name of another profile, as in an environment from Whisky.
     static func profiles(in prefix: URL) -> [URL] {
         let users = prefix.appendingPathComponent("drive_c/users", isDirectory: true)
         return ((try? FileManager.default.contentsOfDirectory(atPath: users.path)) ?? []).sorted()
             .filter { $0 != "Public" && $0 != "Default" && !$0.hasPrefix(".") }.map { users.appendingPathComponent($0, isDirectory: true) }
+            .filter { (try? FileManager.default.destinationOfSymbolicLink(atPath: $0.path)) == nil }
     }
 
     /// The folder of a Steam game in each account that has used this Steam.

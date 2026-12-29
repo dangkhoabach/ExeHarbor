@@ -6,6 +6,7 @@ import SwiftUI
 struct ContentView: View {
     @Bindable private var navigation = AppNavigationState.shared
     @Bindable private var library = Library.shared
+    @Bindable private var whisky = WhiskyImport.shared
     // A sheet on macOS does not get the window's `\.locale` override: passed on by hand.
     @Environment(\.locale) private var locale
 
@@ -33,6 +34,7 @@ struct ContentView: View {
         .frame(minWidth: 820, minHeight: 540)
         .toggleStyle(AccentSwitch())
         .sheet(item: $library.inspection) { InspectionSheet(inspection: $0).environment(\.locale, locale) }
+        .sheet(isPresented: $whisky.isPresented) { ImportView(model: whisky).environment(\.locale, locale) }
         .alert("Something went wrong", isPresented: Binding(get: { library.errorMessage != nil },
                                                             set: { if !$0 { library.errorMessage = nil } })) {
             Button("OK", role: .cancel) {}

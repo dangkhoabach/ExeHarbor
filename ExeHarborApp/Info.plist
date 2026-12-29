@@ -44,6 +44,8 @@
 	<string>26.4</string>
 	<key>LSRequiresNativeExecution</key>
 	<true/>
+	<key>NSAppDataUsageDescription</key>
+	<string>ExeHarbor reads your Whisky bottles to copy their programs and saves. It changes nothing in them.</string>
 	<key>SUFeedURL</key>
 	<string>https://updates.dangkhoabach.vn/exeharbor/appcast.xml</string>
 	<key>SUPublicEDKey</key>

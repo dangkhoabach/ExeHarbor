@@ -56,6 +56,10 @@ public struct PrefixSurvey: Sendable, Equatable {
     public internal(set) var foreignFiles: [String] = []
     /// Folders that could not be read.
     public private(set) var unreadable: [String] = []
+    /// Links in the items that name a place in the prefix by its Mac path, which is another one in the environment.
+    private(set) var ownLinks: [String] = []
+    /// Folders in the items with so many files that copying one in a single step takes long.
+    private(set) var bigFolders: Set<String> = []
     /// The names of the profile folder in the prefix and in the environment.
     public private(set) var profile: (old: String, new: String)
 
@@ -187,6 +191,10 @@ public struct PrefixSurvey: Sendable, Equatable {
             return item
         }
         defer { fts_close(walk) }
+        var open: [(before: Int, entries: Int)] = []
+        func path(_ entry: UnsafeMutablePointer<FTSENT>) -> String {
+            String(String(cString: entry.pointee.fts_path).dropFirst(prefix.path.count + 1))
+        }
         while let entry = fts_read(walk) {
             switch Int32(entry.pointee.fts_info) {
             case FTS_F:
@@ -194,10 +202,23 @@ public struct PrefixSurvey: Sendable, Equatable {
                 item.bytes += Int(entry.pointee.fts_statp.pointee.st_size)
             case FTS_D:
                 try Task.checkCancellation()
-            case FTS_DNR, FTS_ERR, FTS_NS:
-                unreadable.append(String(String(cString: entry.pointee.fts_path).dropFirst(prefix.path.count + 1)))
+                open.append((item.files, 0))
+                continue
+            case FTS_DP:
+                // One with many files right in it is not worth it: they would be copied one by one.
+                let folder = open.removeLast()
+                if item.files - folder.before > 20_000, folder.entries < 1000 { bigFolders.insert(path(entry)) }
+            case FTS_SL:
+                let link = path(entry)
+                if linkTarget(prefix, link)?.hasPrefix(prefix.path + "/") == true { ownLinks.append(link) }
+            case FTS_DNR:
+                _ = open.popLast()      // It comes in the place of the folder's end.
+                unreadable.append(path(entry))
+            case FTS_ERR, FTS_NS:
+                unreadable.append(path(entry))
             default: break
             }
+            if !open.isEmpty { open[open.count - 1].entries += 1 }
         }
         return item
     }

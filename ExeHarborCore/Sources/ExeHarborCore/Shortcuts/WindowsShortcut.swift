@@ -86,7 +86,8 @@ public enum InstalledProgramScanner {
         var menus = [prefix.appendingPathComponent("drive_c/ProgramData/Microsoft/Windows/Start Menu/Programs")]
         var desktops: [URL] = []
         let users = prefix.appendingPathComponent("drive_c/users")
-        for user in (try? fm.contentsOfDirectory(atPath: users.path)) ?? [] {
+        for user in (try? fm.contentsOfDirectory(atPath: users.path)) ?? []
+        where (try? fm.destinationOfSymbolicLink(atPath: users.appendingPathComponent(user).path)) == nil {
             menus.append(users.appendingPathComponent("\(user)/AppData/Roaming/Microsoft/Windows/Start Menu/Programs"))
             desktops.append(users.appendingPathComponent("\(user)/Desktop"))
         }

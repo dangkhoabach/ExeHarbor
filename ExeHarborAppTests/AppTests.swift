@@ -57,7 +57,7 @@ struct AppTests {
 
     @Test func everyStringHasAVietnameseTranslation() throws {
         let catalog = try #require(Bundle.main.path(forResource: "vi", ofType: "lproj").flatMap(Bundle.init(path:)))
-        for key in ["Loading", "Open Another Copy", "Show", "In the harbor", "Something wrong?", "Programs", "Run", "Download the Engine", "Environments", "Open Windows Program…"] {
+        for key in ["Loading", "Open Another Copy", "Show", "In the harbor", "Something wrong?", "Programs", "Run", "Download the Engine", "Environments", "Open Windows Program…", "Import from Whisky…", "Stays behind"] {
             #expect(catalog.localizedString(forKey: key, value: "MISSING", table: nil) != "MISSING", "\(key)")
         }
     }
@@ -521,6 +521,110 @@ struct AppTests {
         try keeper.ask(try #require(keeper.questions.first), of: game, folder: root.appendingPathComponent("Game/Data"))
         let question = try #require(keeper.questions.first)
         #expect(question.target == "Data" && question.replaced == 0 && keeper.questions.count == 1)
+    }
+
+    // MARK: - Bringing over from Whisky
+
+    /// A home with a bottle of Whisky, and a template of an environment to bring it into.
+    private struct Whisky {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("eh-\(UUID().uuidString)")
+        var bottles: URL { root.appendingPathComponent("Whisky") }
+        var bottle: URL { bottles.appendingPathComponent("Bottles/A") }
+        let store: EnvironmentStore
+
+        init() throws {
+            store = EnvironmentStore(storage: StorageLayout(root: root.appendingPathComponent("Store")), engine: EngineLayout(root: root.appendingPathComponent("engine")), descriptor: .mach9v091)
+            let template = store.templateURL.path + "/", bottle = bottle.path + "/", files = FileManager.default
+            for path in [template + "drive_c/windows", template + "drive_c/Program Files", template + "drive_c/users/me/AppData/Roaming", template + "dosdevices", bottle + "drive_c/windows/system32", bottle + "dosdevices",
+                         bottle + "drive_c/Program Files/Example App", bottle + "drive_c/users/crossover/AppData/Roaming/Example App"] {
+                try files.createDirectory(atPath: path, withIntermediateDirectories: true)
+            }
+            for (path, text) in ["drive_c/Program Files/Example App/example.exe": "MZ", "drive_c/users/crossover/AppData/Roaming/Example App/save.dat": "save", "drive_c/windows/system32/example.dll": "MZ"] {
+                try Data(text.utf8).write(to: URL(fileURLWithPath: bottle + path))
+            }
+            for folder in [template, bottle] {
+                for (name, text) in ["system.reg": "WINE REGISTRY Version 2\n;; All keys relative to \\\\Machine\n\n#arch=win64\n", "user.reg": "WINE REGISTRY Version 2\n;; All keys relative to \\\\User\\\\S-1-5-21-0-0-0-1000\n\n#arch=win64\n"] {
+                    try Data(text.utf8).write(to: URL(fileURLWithPath: folder + name))
+                }
+                try files.createSymbolicLink(atPath: folder + "dosdevices/c:", withDestinationPath: "../drive_c")
+            }
+            let pin = URL(fileURLWithPath: bottle + "drive_c/Program Files/Example App/example.exe").absoluteString
+            try PropertyListSerialization.data(fromPropertyList: ["info": ["name": "Games", "pins": [["name": "Example App", "url": ["relative": pin]]]]], format: .xml, options: 0)
+                .write(to: URL(fileURLWithPath: bottle + "Metadata.plist"))
+            try PropertyListSerialization.data(fromPropertyList: ["paths": [["relative": URL(fileURLWithPath: bottle).absoluteString], ["relative": "file:///Volumes/Gone/B/"]]], format: .xml, options: 0)
+                .write(to: bottles.appendingPathComponent("BottleVM.plist"))
+        }
+
+        func remove() { try? FileManager.default.removeItem(at: root) }
+    }
+
+    private func wait(for condition: () -> Bool) async {
+        for _ in 0..<500 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
+    }
+
+    @Test func theBottlesAreListedWithTheirReports() async throws {
+        let whisky = try Whisky()
+        defer { whisky.remove() }
+        let model = WhiskyImport(folder: whisky.bottles, store: { whisky.store })
+        #expect(model.entries.isEmpty)
+        model.look()
+        await wait { model.report != nil }
+        #expect(model.page == .pick && model.entries.count == 2 && model.bottle?.name == "Games")
+        guard case .missing(let gone) = model.entries.last else { Issue.record("\(model.entries)"); return }
+        #expect(gone.path == "/Volumes/Gone/B")
+        let report = try #require(model.report)
+        #expect(report.programs.map(\.name) == ["Example App"] && model.chosen == [0] && model.available == [0])
+        #expect(model.space?.isEnough == true && model.space?.isCopied == false)
+
+        #expect(ImportRows.comesOver(report).map(\.title) == ["Files of programs", "Saves and settings"])
+        #expect(ImportRows.attention(report).isEmpty)
+        #expect(ImportRows.staysBehind(report).contains { $0.title == "1 file an installer put in Windows’ own folders" && $0.all.hasSuffix("example.dll") })
+        #expect(ImportRows.nextSteps(report, programs: report.programs) == ["If a program asks for a missing file, run its installer in this environment."])
+        let text = ImportRows.text(report, of: "Games", skipped: ["drive_c/x"])
+        for part in ["“Games”", "- Example App", "AppData/Roaming/Example App", "system32/example.dll", "drive_c/x"] { #expect(text.contains(part), "\(part)") }
+        use("vi")
+        #expect(ImportRows.staysBehind(report).contains { $0.title == "1 tệp mà một trình cài đã đặt vào thư mục của Windows" })
+        use("en")
+    }
+
+    @Test func aFolderWithoutABottleIsNamedAsSuch() async throws {
+        let whisky = try Whisky()
+        defer { whisky.remove() }
+        let model = WhiskyImport(folder: whisky.root.appendingPathComponent("nothing"), store: { whisky.store })
+        model.look()
+        await wait { model.page != .find }
+        #expect(model.page == .nothingFound)
+        model.open(whisky.root)
+        await wait { model.page != .nothingFound }
+        #expect(model.page == .notABottle)
+        model.open(whisky.bottle)
+        await wait { model.page == .pick }
+        #expect(model.entries.count == 1 && model.bottle?.name == "Games")
+    }
+
+    @Test func aFailedImportSaysWhyAndLeavesTheLibraryAlone() async throws {
+        let whisky = try Whisky()   // its engine is not there
+        defer { whisky.remove() }
+        let model = WhiskyImport(folder: whisky.bottles, store: { whisky.store }), before = Library.shared.environments.count
+        model.look()
+        await wait { model.report != nil }
+        model.start()
+        #expect(model.page == .importing)
+        model.isPresented = false
+        await wait { model.isPresented }
+        guard case .failed(let error) = model.page else { Issue.record("\(model.page)"); return }
+        #expect(!error.isEmpty && Library.shared.environments.count == before && Library.shared.activity == nil)
+        model.showReport()
+        #expect(model.report != nil)   // Try Again goes back to what was chosen
+    }
+
+    @Test func importErrorsAreSaidInBothLanguages() {
+        #expect(ErrorText.describe(ImportFailure.running) == "Quit Whisky and its programs first.")
+        #expect(ErrorText.describe(ImportFailure.copy("drive_c/a", ENOSPC)) == "The disk is full. It stopped at drive_c/a.")
+        #expect(ErrorText.describe(ImportFailure.notEnoughSpace(needed: 2_000_000_000, available: 1_000_000_000)).contains("2 GB"))
+        use("vi")
+        #expect(ErrorText.describe(ImportFailure.running) == "Thoát Whisky và các chương trình của nó trước đã.")
+        use("en")
     }
 
     @Test func waterMovesOnlyInFrontAndWithMotionAllowed() {

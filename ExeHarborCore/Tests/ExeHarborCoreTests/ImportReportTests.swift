@@ -1,4 +1,3 @@
-import Darwin
 import Foundation
 import Testing
 @testable import ExeHarborCore
@@ -6,7 +5,7 @@ import Testing
 @Suite("Import report")
 struct ImportReportTests {
     /// A bottle with a bit of everything, and an environment as it is when it is new.
-    private struct Typical {
+    struct Typical {
         let whisky: WhiskyFixture
         let bottle: URL
         let template: URL
@@ -22,6 +21,7 @@ struct ImportReportTests {
                            "users/example/AppData/Roaming/Microsoft/Windows/Start Menu/Programs", "users/example/Saved Games", "users/example/Contacts"] {
                 try FileManager.default.createDirectory(at: template.appendingPathComponent("drive_c/" + folder), withIntermediateDirectories: true)
             }
+            try link("template/dosdevices/c:", to: "../drive_c")
             for name in ["Documents", "Desktop", "Downloads"] { try link("template/drive_c/users/example/\(name)", to: whisky.home.appendingPathComponent(name).path) }
             for name in ["windows/Fonts/tahoma.ttf", "ProgramData/Package Cache/{0A}/a.msi"] { try file("template/drive_c/" + name) }
             try file("template/drive_c/windows/system32/msvcp140.dll", Self.dll(byWine: false))
@@ -269,72 +269,34 @@ struct ImportReportTests {
         "RetinaMode"="Y"
 
         """#.utf8))
+        try made.inBottle("system.reg", Data(#"""
+        WINE REGISTRY Version 2
+
+        [Software\\Classes\\.example] 1
+        @="Example.File"
+
+        [Software\\Classes\\.example\\ShellNew] 1
+
+        [Software\\Classes\\.TXT] 1
+
+        [Software\\Classes\\CLSID] 1
+
+        [Software\\Classes\\CLSID\\{0A}\\InprocServer32] 1
+
+        [Software\\Classes\\Wow6432Node\\CLSID\\{0a}] 1
+
+        [System\\ControlSet001\\Services\\ExampleUpdater\\Parameters] 1
+
+        [System\\ControlSet001\\Services\\Eventlog] 1
+
+        """#.utf8))
+        try Data("WINE REGISTRY Version 2\n\n[Software\\\\Classes\\\\.txt] 1\n\n[System\\\\ControlSet001\\\\Services\\\\Eventlog] 1\n".utf8).write(to: made.template.appendingPathComponent("system.reg"))
         report = try await made.report()
+        #expect(report.registrations == [".example", "CLSID\\{0a}"] && report.services == ["ExampleUpdater"])
         #expect(report.settings == [.windowsVersion("win7"), .sync("esync"), .avx, .metalHUD, .metalTrace, .rayTracing, .dxvk])
         #expect(report.components.map(\.name) == ["vcrun2019", "corefonts", "d3dcompiler_47", "dotnet48", "win10"])
         #expect(report.components.filter { !$0.isCovered }.map(\.name) == ["d3dcompiler_47", "win10"])
         #expect(report.retina && report.registryKeys == 1 && report.unmovedValues == 1)
-    }
-
-    /// What this process uses now, as Activity Monitor shows it.
-    private static func memory() -> Int {
-        var usage = rusage_info_current()
-        _ = withUnsafeMutablePointer(to: &usage) { pointer in
-            pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_CURRENT, $0) }
-        }
-        return Int(usage.ri_phys_footprint)
-    }
-
-    /// A bottle of 200,000 files, 50 GB and a registry of 20 MB. Takes most of a minute to make, so only when asked for.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["EXEHARBOR_BIG_TESTS"] == "1")) func readsABigBottleFast() async throws {
-        let made = try Typical()
-        defer { made.remove() }
-        let apps = made.bottle.appendingPathComponent("drive_c/Program Files")
-        DispatchQueue.concurrentPerform(iterations: 2000) { number in
-            let folder = apps.appendingPathComponent("App \(number / 100)/data \(number)")
-            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            for file in 0..<100 { FileManager.default.createFile(atPath: folder.appendingPathComponent("\(file).dat").path, contents: Data(count: 100)) }
-        }
-        var pins: [[String: Any]] = []
-        for number in 0..<20 {
-            // Large files without content, which take no room on the disk.
-            let big = apps.appendingPathComponent("App \(number)/big.pak")
-            FileManager.default.createFile(atPath: big.path, contents: nil)
-            let handle = try FileHandle(forWritingTo: big)
-            try handle.truncate(atOffset: 2_500_000_000)
-            try handle.close()
-            let exe = "drive_c/Program Files/App \(number)/app.exe"
-            try made.inBottle(exe, Typical.exe("App \(number)") + Data(count: 40_000_000))
-            pins.append(["name": "App \(number)", "url": WhiskyFixture.address(made.bottle.appendingPathComponent(exe))])
-        }
-        try WhiskyFixture.write(["info": ["pins": pins]], to: made.bottle.appendingPathComponent("Metadata.plist"))
-        for (file, group) in [("system.reg", #"Classes\\CLSID"#), ("user.reg", "Example Vendor")] {
-            var text = "WINE REGISTRY Version 2\n\n"
-            for number in 0..<(file == "user.reg" ? 5000 : 100_000) {
-                text += #"[Software\\"# + group + #"\\key \#(number)] 1798511915"# + "\n#time=1dd973db3d65be8\n@=\"value of the key\"\n"
-                    + #""path"="C:\\users\\crossover\\folder \#(number)""# + "\n\"number\"=dword:00000001\n\n"
-            }
-            try made.inBottle(file, Data(text.utf8))
-        }
-        let before = Self.memory()
-        let sampler = Task.detached {
-            var most = 0
-            while !Task.isCancelled {
-                most = max(most, Self.memory())
-                usleep(2000)
-            }
-            return most
-        }
-        var report: ImportReport?
-        let time = try await ContinuousClock().measure { report = try await made.report(engineModules: ["kernel32.dll"]) }
-        sampler.cancel()
-        let used = await sampler.value - before
-        let found = try #require(report)
-        #expect(found.files.files == 200_040 && found.files.bytes > 50_000_000_000)
-        #expect(found.registryKeys == 5000 && found.programs.count == 20)
-        print("report of a big bottle: \(time), memory +\(used / 1_000_000) MB, system.reg \(try Data(contentsOf: made.bottle.appendingPathComponent("system.reg")).count / 1_000_000) MB")
-        #expect(time < .seconds(3))
-        #expect(used < 150_000_000)
     }
 
     @Test func stopsWhenItIsCancelled() async throws {

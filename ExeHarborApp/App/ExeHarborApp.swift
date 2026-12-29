@@ -33,6 +33,11 @@ struct ExeHarborApp: App {
             CommandGroup(replacing: .newItem) {
                 Button(menuTitle("Open Windows Program…")) { OpenPanel.choose() }
                     .keyboardShortcut("o", modifiers: .command)
+                Button(menuTitle("Import from Whisky…")) {
+                    WindowPresenter.showMainWindow()
+                    WhiskyImport.shared.present()
+                }
+                .disabled(Library.shared.engineState != .ready)
             }
         }
     }

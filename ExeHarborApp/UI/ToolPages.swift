@@ -77,6 +77,13 @@ struct EnvironmentsView: View {
                 Text("Every environment is a separate Windows. A new one takes under a second and almost no disk: it shares the template's files until it changes them.")
                     .font(.caption).foregroundStyle(Palette.mutedText)
             }
+            Section("Bring Over from Whisky") {
+                HStack(spacing: 14) {
+                    Text("Your programs, saves and settings from Whisky, copied into ExeHarbor. Whisky and its bottles stay as they are.")
+                        .foregroundStyle(Palette.mutedText).frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Import from Whisky…") { WhiskyImport.shared.present() }
+                }
+            }
         }
         .pageForm()
         .navigationTitle(Text(verbatim: String(localized: "Environments", bundle: AppLocale.bundle)))
@@ -107,6 +114,7 @@ private struct EnvironmentSection: View {
     @Binding var removing: ProgramRecord?
     private var library = Library.shared
     @State private var options = EnvironmentOptions()
+    @State private var imported: ImportRecord?
 
     init(environment: EnvironmentRecord, deleting: Binding<EnvironmentRecord?>, removing: Binding<ProgramRecord?>) {
         self.environment = environment
@@ -153,7 +161,11 @@ private struct EnvironmentSection: View {
                 Spacer()
             }
             HStack {
-                Text("Changing a setting stops what runs in this environment.").font(.caption).foregroundStyle(Palette.mutedText)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Changing a setting stops what runs in this environment.")
+                    if let imported { Text("Brought over from Whisky on \(imported.date.formatted(.dateTime.day().month().year().locale(AppLocale.selected.locale))).") }
+                }
+                .font(.caption).foregroundStyle(Palette.mutedText)
                 Spacer()
                 if isRunning {
                     Button { library.stop(environment.id) } label: { Label("Stop", systemImage: "stop.fill") }
@@ -169,7 +181,10 @@ private struct EnvironmentSection: View {
                 Text(isRunning ? "Running" : "Stopped").font(.caption).foregroundStyle(Palette.mutedText)
             }
         }
-        .onAppear { options = EnvironmentStore.options(of: prefix) }
+        .onAppear {
+            options = EnvironmentStore.options(of: prefix)
+            imported = ImportRecord(of: prefix)
+        }
     }
 
     private func optionBinding(_ key: WritableKeyPath<EnvironmentOptions, Bool>) -> Binding<Bool> {

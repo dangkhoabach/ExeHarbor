@@ -98,6 +98,37 @@ struct WineRegistryFile {
         return parts.prefix(length).joined(separator: "\\")
     }
 
+    /// What programs registered with Windows in `prefix`, which stays behind: types of files and
+    /// parts for other programs, and services. By name, without what an environment has from the start.
+    static func registrations(of prefix: URL, leavingOut template: URL) throws -> (types: [String], services: [String]) {
+        let here = try registrations(of: prefix), new = try registrations(of: template)
+        return (here.types.filter { new.types[$0.key] == nil }.values.sorted(), here.services.filter { new.services[$0.key] == nil }.values.sorted())
+    }
+
+    /// By the name in lowercase, as Windows compares them.
+    private static func registrations(of prefix: URL) throws -> (types: [String: String], services: [String: String]) {
+        var types: [String: String] = [:], services: [String: String] = [:]
+        for hive in Hive.allCases {
+            let file: WineRegistryFile
+            do { file = try WineRegistryFile(hive, of: prefix) } catch CocoaError.fileReadNoSuchFile { continue }
+            try file.read { key in
+                let parts = key.split(separator: "\\").filter { $0.lowercased() != "wow6432node" }, place = parts.prefix(3).map { $0.lowercased() }
+                guard parts.count > 2 else { return false }
+                if place.starts(with: ["software", "classes"]) {
+                    // Those with a number for a name are one level down.
+                    let isNumbered = ["clsid", "interface", "typelib", "appid"].contains(place[2])
+                    guard !isNumbered || parts.count > 3 else { return false }
+                    let name = parts[2...(isNumbered ? 3 : 2)].joined(separator: "\\")
+                    types[name.lowercased()] = name
+                } else if place[0] == "system", place[1].hasPrefix("controlset"), place[2] == "services", parts.count > 3 {
+                    services[parts[3].lowercased()] = String(parts[3])
+                }
+                return false
+            } value: { _, _, _ in }
+        }
+        return (types, services)
+    }
+
     private func groups() throws -> Set<String> {
         var groups = Set<String>()
         try read { key in

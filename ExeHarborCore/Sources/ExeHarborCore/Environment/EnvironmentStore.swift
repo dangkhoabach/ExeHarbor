@@ -250,12 +250,16 @@ public struct EnvironmentStore: Sendable {
 
     /// A new environment: an APFS clone of the template, then its options.
     public func create(id: UUID = UUID(), options: EnvironmentOptions) async throws -> URL {
-        try await prepareTemplate()
         let destination = storage.environment(id)
+        try await create(at: destination, options: options)
+        return destination
+    }
+
+    func create(at destination: URL, options: EnvironmentOptions) async throws {
+        try await prepareTemplate()
         try FileManager.default.createDirectory(at: storage.environments, withIntermediateDirectories: true)
         try Self.clone(templateURL, to: destination)
         try await apply(options, to: destination)
-        return destination
     }
 
     /// Clones a folder on APFS (copy-on-write); copies it on any other volume.
@@ -293,8 +297,13 @@ public struct EnvironmentStore: Sendable {
     /// Imports a .reg text into the environment through a short Wine session;
     /// its wineserver must not be running.
     static func importRegistry(_ reg: String, into prefix: URL, engine: EngineLayout) async throws {
+        try await importRegistry(into: prefix, engine: engine) { try reg.write(to: $0, atomically: true, encoding: .utf8) }
+    }
+
+    /// - Parameter write: makes the .reg file at the address it is given.
+    static func importRegistry(into prefix: URL, engine: EngineLayout, write: (URL) throws -> Void) async throws {
         let file = prefix.appendingPathComponent("drive_c/exeharbor-import.reg")
-        try reg.write(to: file, atomically: true, encoding: .utf8)
+        try write(file)
         defer { try? FileManager.default.removeItem(at: file) }
         let env = baseEnvironment(prefix: prefix)
         let result = try await ProcessRunner.run(engine.wine, ["regedit", "/S", "C:\\exeharbor-import.reg"], environment: env)
@@ -335,7 +344,8 @@ enum UserFolders {
         let fm = FileManager.default
         let users = prefix.appendingPathComponent("drive_c/users")
         let home = fm.homeDirectoryForCurrentUser
-        for user in (try? fm.contentsOfDirectory(atPath: users.path)) ?? [] where user != "Public" {
+        for user in (try? fm.contentsOfDirectory(atPath: users.path)) ?? []
+        where user != "Public" && (try? fm.destinationOfSymbolicLink(atPath: users.appendingPathComponent(user).path)) == nil {
             for name in neverLinked {
                 let item = users.appendingPathComponent(user).appendingPathComponent(name)
                 if (try? fm.destinationOfSymbolicLink(atPath: item.path)) != nil {

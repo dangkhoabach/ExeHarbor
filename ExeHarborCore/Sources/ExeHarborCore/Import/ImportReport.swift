@@ -58,6 +58,10 @@ public struct ImportReport: Sendable {
     public var gonePrograms: [String]
     /// Keys of the registry that come over.
     public var registryKeys: Int
+    /// Types of files and parts for other programs that installers registered with Windows, and
+    /// Windows services. They stay behind; an installer that runs again adds them.
+    public var registrations: [String]
+    public var services: [String]
     /// Binary values in them that name a folder of the bottle, which no longer is there.
     public var unmovedValues: Int
     /// The bottle draws at the screen's full resolution, which an environment can as well.
@@ -74,10 +78,12 @@ public struct ImportReport: Sendable {
     public init(of bottle: WhiskyBottle, into template: URL, engineModules: Set<String> = []) async throws {
         async let survey = PrefixSurvey(of: bottle.folder, into: template)
         async let registry = Self.registry(of: bottle.folder, into: template)
+        async let registered = WineRegistryFile.registrations(of: bottle.folder, leavingOut: template)
         async let found = Self.programs(in: bottle, engineModules: engineModules)
 
         files = try await survey
         (registryKeys, unmovedValues, retina) = try await registry
+        (registrations, services) = try await registered
         programs = []
         let folder = bottle.folder.resolvingSymlinksInPath().path + "/"
         for var program in await found {

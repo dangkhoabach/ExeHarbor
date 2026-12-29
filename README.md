@@ -37,6 +37,8 @@ Rosetta.
   COM type libraries that Python's comtypes and pywinauto can load, and a font in the fonts folder
   for programs that read font files themselves, such as GIMP. Environments made before get them
   the next time ExeHarbor opens.
+- **Bottles from Whisky come along.** File › Import from Whisky… makes an environment out of a
+  bottle: see [Coming from Whisky](#coming-from-whisky).
 - **What a program needs, before it fails.** A .NET Framework program gets Wine Mono, a .NET
   program the .NET Desktop Runtime, and a program built on MFC the Visual C++ Redistributable,
   installed into its environment before its first run.
@@ -100,6 +102,30 @@ Rosetta.
   notarized without a Developer ID.
 - **English and Vietnamese,** light, dark or system appearance, a menu bar panel with what runs
   and what you ran last, Sparkle updates.
+
+## Coming from Whisky
+
+Whisky is no longer maintained, and its Wine needs Rosetta, which Apple makes available through
+macOS 27. ExeHarbor runs Windows programs on Apple silicon without Rosetta, and can bring over what
+you have in Whisky: choose File › Import from Whisky…, or the button on the Environments page.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/import-dark.png"><img src="docs/screenshots/import-light.png" alt="What comes over from a bottle: its programs with a checkbox each, one marked because of its anti-cheat, and tabs for what needs attention and what stays behind"></picture>
+
+- **You see the list first.** For each bottle ExeHarbor shows what comes over, what stays behind and
+  what needs your attention, before it copies anything. Copy Report puts all of it on the
+  clipboard, with every path.
+- **What comes over:** the programs with their arguments, their saves and settings, fonts you added,
+  and Steam with its games. A Steam library on another drive is used where it is, if you want it.
+- **What stays behind:** Whisky's own Windows, DXVK and the other switches of a bottle, environment
+  variables, and what installers put into the folders of Windows or registered there. A program that
+  needs those asks for its installer again, which runs in the new environment.
+- **The bottle is only read.** It is copied, never moved or changed, and keeps working in Whisky. On
+  the same disk the copy shares its files with the bottle until one side changes them: copying a
+  bottle of 50 GB in 200,000 files takes a few seconds and 0.2 GB. If the import is cancelled or
+  fails, nothing of it is left.
+
+Not everything that ran in Whisky runs here: a game with kernel-level anti-cheat does not, and some
+Direct3D 12 games do not start yet. ExeHarbor is not affiliated with the Whisky project.
 
 ## How it works
 
@@ -196,9 +222,10 @@ welcome, each with the engine, macOS version and date it was checked on.
 
 ## Privacy
 
-No account, no telemetry, no analytics. ExeHarbor connects only to download the engine (from
-GitHub), the components you ask for (from WineHQ and Microsoft), 7-Zip for the benchmark (from
-GitHub), and to check for its own updates at `updates.dangkhoabach.vn`.
+No account, no telemetry, no analytics. ExeHarbor reads Whisky's folder only after you press the
+button that looks for bottles, and nothing of it leaves the Mac. ExeHarbor connects only to
+download the engine (from GitHub), the components you ask for (from WineHQ and Microsoft), 7-Zip
+for the benchmark (from GitHub), and to check for its own updates at `updates.dangkhoabach.vn`.
 
 ## Building
 

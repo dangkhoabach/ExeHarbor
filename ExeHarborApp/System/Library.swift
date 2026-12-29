@@ -182,6 +182,7 @@ final class Library {
         if environments.allSatisfy({ !isRunning($0.id) }) {
             for folder in storage.otherEngines(than: descriptor) { try? FileManager.default.removeItem(at: folder) }
         }
+        if let store { Task.detached { store.removeUnfinishedImports() } }
         guard let store, !store.isTemplateReady else {
             engineState = .ready
             addRuntimesToTemplate()
@@ -378,6 +379,44 @@ final class Library {
         }
     }
 
+    /// A bottle of Whisky as a new environment, with the programs the user chose in the library.
+    /// - Parameters:
+    ///   - refusedSteamGames: games that stay out of the library, where Steam's own would come by themselves.
+    ///   - willFill: the environment is there; its programs come next.
+    func bringOver(_ bottle: WhiskyBottle, programs chosen: [ImportReport.Program], refusedSteamGames: [Int], drives: Set<String>, retina: Bool,
+                   store: EnvironmentStore, step: @escaping @Sendable (EnvironmentStore.ImportStep) -> Void,
+                   willFill: () -> Void) async throws -> (environment: EnvironmentRecord, skipped: [String]) {
+        await runtimesTask?.value
+        activity = String(localized: "Bringing over “\(bottle.name)”…", bundle: AppLocale.bundle)
+        defer { activity = nil }
+        var options = AppSettings.newEnvironmentOptions()
+        options.retina = retina
+        let taken = Set(environments.map(\.displayName))
+        let name = taken.contains(bottle.name) ? (2...).lazy.map { "\(bottle.name) \($0)" }.first { !taken.contains($0) }! : bottle.name
+        let record = EnvironmentRecord(name: name, engine: descriptor.folderName, isDefault: false)
+        let skipped = try await store.bringOver(bottle, drives: drives, id: record.id, options: options, step: step)
+        do { try database?.save(record) } catch {
+            try? FileManager.default.removeItem(at: storage.environment(record.id))
+            throw error
+        }
+        reload()
+        willFill()
+        AppSettings.hiddenSteamGames.formUnion(refusedSteamGames.map { AppSettings.steamGameKey($0, in: record.id) })
+        // Steam's games come with Steam.
+        for program in chosen where program.steamAppID == nil {
+            await Task.yield()   // the window answers between two programs
+            let file = if case .environment(let path) = program.place { prefix(of: record.id).appendingPathComponent(path) } else { program.file }
+            guard var entry = add(file, facts: program.facts, environment: record, name: program.name) else { continue }
+            if !program.arguments.isEmpty, entry.arguments.isEmpty {
+                entry.arguments = program.arguments
+                try? database?.save(entry)
+                _ = try? makeShortcut(for: entry, facts: program.facts)
+            }
+        }
+        reload()
+        return (record, skipped)
+    }
+
     func prefix(of environmentID: UUID) -> URL { storage.environment(environmentID) }
 
     func isRunning(_ environmentID: UUID) -> Bool {
@@ -555,7 +594,7 @@ final class Library {
             graphics: facts.graphics.map(\.rawValue).sorted().joined(separator: ","), iconPNG: icon, steamAppID: steamAppID)
         do {
             try database?.save(program)
-            try makeShortcut(for: program)
+            try makeShortcut(for: program, facts: facts)
             reload()
             if program.isSteamClient { syncSteamGames() }
             return programs.first { $0.id == program.id } ?? program
@@ -656,8 +695,9 @@ final class Library {
 
     // MARK: - Launching
 
-    func plan(for program: ProgramRecord) -> LaunchPlan {
-        let facts = ProgramInspector.inspect(program.executable)
+    /// - Parameter facts: when they are known already. Reading them takes a moment for a large program.
+    func plan(for program: ProgramRecord, facts: ProgramFacts? = nil) -> LaunchPlan {
+        let facts = facts ?? ProgramInspector.inspect(program.executable)
         let identity = ProgramIdentity(fileName: program.executable.lastPathComponent, productName: facts.name,
                                        companyName: facts.company, version: facts.version, folder: program.executable.deletingLastPathComponent())
         var plan = LaunchPlanner.plan(for: program.executable, facts: facts, rules: compat.rules(for: identity), overrides: program.overrides)
@@ -802,7 +842,7 @@ final class Library {
     /// program joins the library (so Spotlight and Launchpad find it before
     /// its first run) and given the current settings before every run.
     @discardableResult
-    func makeShortcut(for program: ProgramRecord, plan: LaunchPlan? = nil, diagnostic: Bool = false) throws -> URL? {
+    func makeShortcut(for program: ProgramRecord, plan: LaunchPlan? = nil, facts: ProgramFacts? = nil, diagnostic: Bool = false) throws -> URL? {
         guard let engine, let adapter, let launcherStub = Bundle.main.url(forResource: "ExeHarborLauncher", withExtension: nil) else { return nil }
         let config: String
         if let appID = program.steamAppID {
@@ -812,7 +852,7 @@ final class Library {
                     ?? makeShortcut(for: steam) else { return nil }
             config = LaunchConfig.forwarding(to: steamApp, arguments: [SteamLibrary.runAddress(appID)])
         } else {
-            var command = adapter.command(for: plan ?? self.plan(for: program), prefix: prefix(of: program.environmentID))
+            var command = adapter.command(for: plan ?? self.plan(for: program, facts: facts), prefix: prefix(of: program.environmentID))
             if diagnostic {
                 command.environment["WINEDEBUG"] = "err+all,warn+module,fixme-all"
                 // With the debugger, whose backtrace goes in the log.

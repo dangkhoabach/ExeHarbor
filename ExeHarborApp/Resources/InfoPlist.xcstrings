@@ -1,0 +1,22 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSAppDataUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExeHarbor reads your Whisky bottles to copy their programs and saves. It changes nothing in them."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ExeHarbor đọc các bottle Whisky của bạn để sao chép chương trình và save. Nó không thay đổi gì trong đó."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
